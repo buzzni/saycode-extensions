@@ -396,3 +396,19 @@ that already exists in the new worktree. There is no command step in v1; a `mach
 
 `@buzzni/saycode-extension-test-host` accepts the parsed `manifest` option, registers only declared dynamic hooks, and
 `host.openSessionBefore(hookId, input)` rejects a result Desktop would drop.
+
+## Integrations panel entries
+
+A command with an owned `panelId` can declare `"integrationEntry": true` to appear
+at the bottom of External Integrations when its extension is enabled. Use
+Extension API 4 and declare a minimum Saycode engine of `^1.4.2`.
+
+Saycode extension engine 1.4.2 also implements `storage.read` and `storage.write` for authenticated
+extension commands. Invoke `read` with `{ key }` to get
+`{ value, revision, persistent }`. Invoke `write` with
+`{ key, revision, value }` to replace the current value and get the new
+`{ revision, persistent }`. A new key has revision zero and a null value.
+On `STORAGE_CONFLICT`, reload the current revision before writing again.
+Use the key `workspace`. Each extension gets one workspace value per server,
+account, and organization. Values are safe JSON up to 52 KiB.
+When `persistent` is false, the data lasts for the app process.

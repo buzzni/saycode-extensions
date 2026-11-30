@@ -18,9 +18,15 @@ npx -y @buzzni/shorts-director render     # out/final.mp4
 npx -y @buzzni/shorts-director sheet      # out/contact.png
 npx -y @buzzni/shorts-director cover      # out/cover-candidates.png: three moments worth a cover
 npx -y @buzzni/shorts-director post       # out/post.md (per-platform copy) and out/cover.jpg
+npx -y @buzzni/shorts-director review <run-id>  # a 10–15s review clip and result for Seima
+npx -y @buzzni/shorts-director auto-review <run-id>  # find a project topic, plan, render and return a review result
 npx -y @buzzni/shorts-director voice --variant b && npx -y @buzzni/shorts-director render --variant b   # out/final-b.mp4
 npx -y @buzzni/shorts-director status     # status.md
 ```
+
+`review` renders the prepared project with existing material, takes and voice tracks. Its final output line is a versioned JSON record for the 9:16 MP4 in `out/`. The caller supplies a 32-character lowercase hexadecimal run ID. Repeating a successful run ID reuses the checked video. The result stays in the project for human review and publication.
+
+`auto-review` selects a topic from `release-notes/unreleased/`, `CHANGELOG.md` or `README.md` and builds a 12-second caption-led video and post copy from it. The result records the source path and topic ID. It uses the existing renderer with local tools and accepts an unused topic even without a pre-existing plan or media. Previous review records prevent topic reuse, and the editable project plan stays in its original place.
 
 ## Requirements
 
@@ -115,3 +121,5 @@ npx -y @buzzni/shorts-director status     # status.md
   `sheet`/`post --variant <id>` follow. `check` refuses a variant that touches a take field and needs a hypothesis;
   it warns when a variant changes more than one scene (compare one thing at a time) and checks the merged plan,
   reporting only what the variant adds.
+
+세이마의 공개 웹 조사 프로필은 `shorts-director web-campaign-review <run-id> --brief=<base64url JSON>`으로 실행됩니다. JSON의 `goal`과 `direction`을 작업PC에 로그인된 Codex CLI로 전달합니다. Codex가 라이브 웹검색을 수행해 기획과 초안을 작성하고, 도구 결과와 대조한 HTTPS 출처만 반환합니다. 기존 확장은 프로젝트 자료를 읽는 `campaign-review` 명령을 계속 사용할 수 있습니다. 실행 결과의 JSON은 세이마 검토함이 저장합니다.

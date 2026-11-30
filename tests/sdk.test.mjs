@@ -74,6 +74,21 @@ test('manifest command panelId must name a panel declared by the same extension'
   }, { supportedApiVersion: 1 }), /panelId/)
 })
 
+test('integration entries require an owned panel and API 4', () => {
+  const panel = { id: 'buzzni.test.panel', title: 'Panel', entrypoint: 'panel.html' }
+  const command = { id: 'buzzni.test.open', title: 'Open', panelId: panel.id, integrationEntry: true }
+  const manifest = (apiVersion, overrides = {}) => ({
+    id: 'buzzni.test', version: '1.0.0', apiVersion,
+    engines: { saycode: '^1.4.2' }, entrypoint: 'index.js', permissions: [], activationEvents: [],
+    contributes: { commands: [{ ...command, ...overrides }], panels: [panel] },
+  })
+  const options = { supportedApiVersion: 4, minimumSupportedApiVersion: 3 }
+  assert.deepEqual(parseExtensionManifest(manifest(4), options).contributes.commands, [command])
+  assert.throws(() => parseExtensionManifest(manifest(3), options), /integrationEntry.*API version 4/)
+  assert.throws(() => parseExtensionManifest(manifest(4, { panelId: undefined }), options), /integrationEntry.*panel/)
+  assert.throws(() => parseExtensionManifest(manifest(4, { integrationEntry: false }), options), /integrationEntry.*expected true/)
+})
+
 test('manifest parser supports v2 machine actions while keeping v1 fail-closed', () => {
   const manifest = {
     id: 'buzzni.viewer', version: '1.0.0', apiVersion: 2,

@@ -29,7 +29,7 @@ export const EXTENSION_PERMISSIONS = [
 ] as const
 
 export type ExtensionPermission = (typeof EXTENSION_PERMISSIONS)[number]
-export interface ExtensionCommandContribution { id: string; title: string; panelId?: string }
+export interface ExtensionCommandContribution { id: string; title: string; panelId?: string; integrationEntry?: true }
 export interface ExtensionSettingContribution { id: string; title: string; type: 'boolean' | 'number' | 'string' }
 /** Host modal presets (panel size v1); omitted keeps the host's default size. */
 export const PANEL_SURFACE_SIZES = ['compact', 'standard', 'wide'] as const
@@ -614,9 +614,14 @@ export function parseExtensionManifest(
   const commands = contributions.commands === undefined ? undefined : list(contributions.commands, 'commands').map((item, index) => {
     const path = `commands[${index}]`
     const source = record(item, path)
+    if (source.integrationEntry !== undefined) {
+      if (apiVersion < 4) throw new Error(`${path}.integrationEntry: requires Extension API version 4`)
+      if (source.integrationEntry !== true || source.panelId === undefined) throw new Error(`${path}.integrationEntry: expected true on a panel command`)
+    }
     return {
       ...contributionBase(item, path),
       ...(source.panelId === undefined ? {} : { panelId: stableId(source.panelId, `${path}.panelId`) }),
+      ...(source.integrationEntry === true ? { integrationEntry: true as const } : {}),
     }
   })
   const panels = contributions.panels === undefined ? undefined : list(contributions.panels, 'panels').map((item, index) => {

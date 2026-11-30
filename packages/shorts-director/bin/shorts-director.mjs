@@ -16,11 +16,15 @@ import { changeTempo, detectCuts, extractFrame, probe, rhythmReport, run, tighte
 import { countTakes, planSeconds, validatePlan } from '../lib/plan.mjs'
 import { postIssues, postMarkdown } from '../lib/post.mjs'
 import { contactSheet, coverCandidates, renderCover, renderVideo } from '../lib/render.mjs'
+import { prepareSeimaAutoPlan } from '../lib/seimaAutoPlan.mjs'
+import { runCampaignReview } from '../lib/seimaCampaign.mjs'
+import { renderSeimaReview } from '../lib/seimaReview.mjs'
+import { runWebCampaignReview } from '../lib/seimaWebCampaign.mjs'
 import { ACTIVE_STATES, materialPath, resolveTakes, sha256 } from '../lib/takeState.mjs'
 import { applyVariant } from '../lib/variants.mjs'
 import { viewerScript } from '../lib/viewer.mjs'
 
-const USAGE = 'usage: shorts-director <init [--ltx-url URL --tts-url URL] [--offline]|doctor|check|voice [--variant ID]|animatic|takes submit|takes poll|takes wait [--minutes N]|takes forget <id>|takes status|render [--variant ID]|sheet [--draft|--variant ID]|cover [--variant ID]|post [--variant ID]|cuts <file>|status|music|looks|--version>'
+const USAGE = 'usage: shorts-director <init [--ltx-url URL --tts-url URL] [--offline]|doctor|check|voice [--variant ID]|animatic|takes submit|takes poll|takes wait [--minutes N]|takes forget <id>|takes status|render [--variant ID]|review <run-id>|auto-review <run-id>|campaign-review <run-id> --brief=<encoded brief>|web-campaign-review <run-id> --brief=<encoded brief>|sheet [--draft|--variant ID]|cover [--variant ID]|post [--variant ID]|cuts <file>|status|music|looks|--version>'
 const PACKAGE = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 const IGNORED = ['.env', 'knowledge/', '.work/', 'stills/', 'takes/', 'audio/', 'out/', 'jobs/']
 const ENV_EXAMPLE = `# 이 프로젝트에서만 다른 서버를 쓸 때만 .env 로 복사해 채운다(.env 는 커밋하지 않는다).
@@ -35,7 +39,11 @@ const [command, ...rest] = process.argv.slice(2)
 const flags = new Set(rest.filter((arg) => arg.startsWith('--')))
 const args = rest.filter((arg) => !arg.startsWith('--'))
 
-const commands = { init, doctor, check, voice, animatic, takes, render, sheet, cover, post, cuts, status, music, looks }
+const commands = {
+  init, doctor, check, voice, animatic, takes, render, review, 'auto-review': review,
+  'campaign-review': () => runCampaignReview(root, rest), 'web-campaign-review': () => runWebCampaignReview(rest),
+  sheet, cover, post, cuts, status, music, looks,
+}
 
 try {
   if (command === '--version' || command === '-v') {
@@ -236,8 +244,8 @@ async function animatic() {
   console.log(`✓ 애니매틱 ${result.seconds}초 → out/draft.mp4 (영상 생성 없음)`)
 }
 
-async function render() {
-  const cut = await loadCut()
+async function render(preparedCut) {
+  const cut = preparedCut ?? await loadCut()
   const plan = cut.plan
   const config = await loadConfig(root)
   const entries = await resolveTakes(root, plan, config, await new JobStore(root).list())
@@ -272,6 +280,15 @@ async function render() {
     console.log(`! ${entry.start}초 "${entry.text}" — ${issues.join(', ')}. caption.position(y·x)이나 look 으로 옮기고 render 를 다시 한다(out/text-check${cut.suffix}.json).`)
   }
   if (result.placement.length === 0) console.log('  화면 문구: 얼굴·주인공 가림 없음')
+}
+
+async function review() {
+  if (args.length !== 1 || flags.size || !/^[a-f0-9]{32}$/.test(args[0])) throw new Error('올바른 실행 ID가 필요합니다.')
+  const prepare = command === 'auto-review'
+    ? () => prepareSeimaAutoPlan(root)
+    : async () => ({ cut: await loadCut(), render })
+  const result = await renderSeimaReview({ root, id: args[0], prepare })
+  console.log(JSON.stringify(result))
 }
 
 async function takes() {

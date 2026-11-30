@@ -1,0 +1,259 @@
+<main lang="ko">
+  <div id="workspace" class="workspace" hidden>
+    <header class="toolbar">
+      <button id="create-more" class="secondary" type="button" hidden>만들기</button>
+    </header>
+    <div class="scene">
+      <aside id="editor" aria-label="캐릭터 대화" hidden>
+        <div class="bar">
+          <h1 id="task-heading" tabindex="-1"></h1>
+          <button id="close-pane" type="button" aria-label="대화 닫기">닫기</button>
+        </div>
+        <div class="tabs" aria-label="캐릭터 작업">
+          <button data-tab="chat" type="button" aria-pressed="true">대화</button>
+          <button data-tab="logs" type="button" aria-pressed="false">실행 로그</button>
+          <button data-tab="settings" type="button" aria-pressed="false">설정</button>
+          <button data-tab="review" type="button" aria-pressed="false">검토함</button>
+        </div>
+        <div class="pane-content">
+        <section id="chat">
+          <p id="chat-hint" class="hint">대화 연결을 준비하는 동안 이 캐릭터에게 전달할 지시를 저장할 수 있습니다.</p>
+          <ul id="instructions" class="list"></ul>
+          <label>캐릭터에게 할 말<textarea id="instruction" rows="3" maxlength="1000"></textarea></label>
+          <button class="primary" id="save-instruction" type="button">지시 저장</button>
+        </section>
+        <section id="logs" hidden>
+          <h2>실행 로그</h2>
+          <p id="execution-log" class="hint" role="status">예약 실행 이력이 없습니다.</p>
+        </section>
+    <section id="execution" hidden>
+      <p class="hint" id="execution-note">예약을 실행하려면 Saycode 대화와 실행 환경을 연결해야 합니다.</p>
+      <button id="prepare-run" type="button">예약 요청 만들기</button>
+      <label id="run-request-row" hidden>복사할 예약 요청<textarea id="run-request" rows="5" readonly></textarea></label>
+    </section>
+    <form id="settings" hidden>
+      <label>작업 이름<input name="name" maxlength="80" required></label>
+      <fieldset>
+        <legend>실행 환경</legend>
+        <p class="hint">작업에 사용할 연결 이름을 저장합니다.</p>
+        <div class="pair">
+          <label>작업PC 이름<input name="machine" maxlength="100" placeholder="예: 세이마"></label>
+          <label>등록된 AI 연결 이름<input name="aiConnection" maxlength="100" autocomplete="off"></label>
+          <label>모델 이름<input name="model" maxlength="100"></label>
+          <label>브라우저 프로필 이름<input name="browserProfile" maxlength="100" autocomplete="off"></label>
+          <label><span id="schedule-label">확인 주기</span><select name="schedule" aria-labelledby="schedule-label"></select></label>
+        </div>
+      </fieldset>
+      <fieldset id="work-direction">
+        <legend>작업 방향</legend>
+        <label>목표·방향<textarea name="goal" maxlength="1500" rows="2" required placeholder="예: 사내 도구를 만들고 있는 실무자의 배포·협업 질문에 답하기"></textarea></label>
+        <label id="concept-field">콘텐츠 콘셉트<textarea name="concept" maxlength="1500" rows="2" required placeholder="예: 바로 써 볼 수 있는 방법을 먼저 설명하고, 관련 있는 경우에만 Saycode 예시를 덧붙이기"></textarea></label>
+      </fieldset>
+      <fieldset>
+        <legend>게시 계정</legend>
+        <label>게시 채널 유형<select name="publicationChannelType">
+          <option value="">선택 안 함</option>
+          <option value="personal">개인 채널</option>
+          <option value="brand">브랜드 채널</option>
+        </select></label>
+        <label>공개 채널 이름<input name="publicationChannelName" maxlength="100" autocomplete="off" placeholder="YouTube에서 확인한 이름"></label>
+      </fieldset>
+      <fieldset>
+        <legend>댓글 작성자 프로필</legend>
+        <div class="pair">
+          <label>실제 역할·소속<input name="role" maxlength="120" placeholder="예: Saycode 제품팀"></label>
+          <label>답할 수 있는 주제<input name="expertise" maxlength="200" placeholder="예: 사내 배포, 팀 권한"></label>
+          <label>말투<input name="voice" maxlength="180" placeholder="예: 짧은 존댓말, 실무 예시 중심"></label>
+          <label>소속을 밝힐 문구<input name="disclosure" maxlength="180" placeholder="예: Saycode 팀에서 답변드립니다."></label>
+        </div>
+        <label>피할 표현<textarea name="avoid" maxlength="300" rows="2" placeholder="예: 과장된 비교, 확인하지 않은 성과 수치"></textarea></label>
+      </fieldset>
+      <div class="actions"><button class="primary" id="save-settings" type="button">설정 저장</button></div>
+    </form>
+    <section id="review" aria-label="검토함" hidden>
+      <section id="campaign-review" hidden>
+        <h2 id="campaign-heading" tabindex="-1">캠페인 검토함</h2>
+        <div id="campaign-result"></div>
+      </section>
+      <div id="legacy-review-kinds" class="actions review-kinds" role="group" aria-label="검토할 콘텐츠">
+        <button id="review-replies" type="button" aria-pressed="true">답글</button>
+        <button id="review-shorts" type="button" aria-pressed="false">쇼츠</button>
+      </div>
+      <div id="reply-review">
+      <h2>답글 검토함</h2>
+      <p id="review-channel" class="hint"></p>
+      <p id="no-replies">검토할 답글이 없습니다.</p>
+      <ul id="replies" class="list"></ul>
+      <form id="reply">
+        <label>유튜브 원댓글 링크<input name="url" type="url" maxlength="500" required placeholder="https://www.youtube.com/watch?v=…&lc=…"></label>
+        <label>원댓글<textarea name="comment" maxlength="1500" rows="2" required></textarea></label>
+        <button id="prepare" type="button">AI 작성 지시 만들기</button>
+        <label id="prompt-row" hidden>복사해서 쓸 작성 지시<textarea id="prompt" rows="6" readonly></textarea></label>
+        <label>답글 초안<textarea name="text" maxlength="1200" rows="3" required></textarea></label>
+        <div class="actions">
+          <button class="primary" id="save-reply" type="button">검토함에 저장</button>
+          <button id="cancel-edit" type="button" hidden>편집 취소</button>
+        </div>
+      </form>
+      </div>
+      <div id="shorts-review" hidden>
+        <div class="bar shorts-heading">
+          <h2 id="shorts-heading" tabindex="-1">쇼츠 검토함</h2>
+          <button id="add-short" type="button" class="primary">쇼츠 추가</button>
+        </div>
+        <p class="hint">저장한 문안을 복사하고, 공식 스튜디오에서 원본 MP4를 올려 예약하세요.</p>
+        <ul id="shorts-list" class="list"></ul>
+        <p id="no-shorts" class="hint">검토할 쇼츠가 없습니다.</p>
+        <form id="short-form" hidden>
+          <label>쇼츠 이름<input name="name" maxlength="100" required></label>
+          <label>영상 파일 선택<input name="video" type="file" accept=".mp4,video/mp4"></label>
+          <p id="short-video-name" class="hint" hidden></p>
+          <label>네이버 클립 문안<textarea name="naver" rows="3" maxlength="3000"></textarea></label>
+          <label>카카오톡 숏폼 문안<textarea name="kakao" rows="3" maxlength="3000"></textarea></label>
+          <label id="youtube-caption-row" hidden>유튜브 쇼츠 문안<textarea name="youtube" rows="3" maxlength="3200"></textarea></label>
+          <div class="actions">
+            <button id="save-short" class="primary" type="button">쇼츠 저장</button>
+            <button id="cancel-short" type="button">쇼츠 편집 취소</button>
+          </div>
+        </form>
+      </div>
+    </section>
+        </div>
+      </aside>
+      <section id="canvas" aria-label="캐릭터 작업 공간">
+        <div id="characters"></div>
+        <div id="empty"><button id="create-first" class="primary" type="button">만들기</button></div>
+      </section>
+    </div>
+  </div>
+  <div id="workspace-feedback">
+    <p id="status" role="status">작업을 불러오는 중입니다.</p>
+    <button id="retry" type="button" hidden>다시 불러오기</button>
+  </div>
+  <dialog id="campaign-wizard" aria-labelledby="campaign-question">
+    <div class="bar">
+      <h2 id="campaign-question">이번에 무엇을 이루고 싶나요?</h2>
+      <button id="close-campaign-wizard" type="button" aria-label="만들기 취소">닫기</button>
+    </div>
+    <form id="campaign-form">
+      <label>마케팅 목표<input id="campaign-goal" name="goal" maxlength="400" required placeholder="예: 세이코드를 더 많은 사람에게 알리고 싶어"></label>
+      <p class="hint">작업PC의 Codex가 목표를 받아 공개 웹을 조사하고 결과를 검토함에 넣어요.</p>
+      <div class="bar wizard-actions">
+        <button id="legacy-create" type="button">다른 작업 만들기</button>
+        <button id="start-campaign" type="button" class="primary">시작</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="wizard" aria-label="캐릭터 만들기">
+    <div class="bar">
+      <span id="step" class="hint"></span>
+      <button id="close-wizard" type="button" aria-label="만들기 취소">닫기</button>
+    </div>
+    <h2 id="question"></h2>
+    <div id="answers" role="radiogroup" aria-labelledby="question"></div>
+    <div class="bar wizard-actions">
+      <button id="previous" type="button">이전</button>
+      <button id="next" type="button" class="primary">다음</button>
+    </div>
+  </dialog>
+</main>
+<style>
+  [hidden] { display: none !important; }
+  :root { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
+  body { margin: 0; color: var(--saycode-text, #171b23); background: var(--saycode-bg, white); font: 14px/1.5 var(--saycode-font, system-ui, sans-serif); }
+  main { display: flex; flex-direction: column; min-height: 100vh; }
+  h1 { font-size: 21px; margin: 0; } h2 { font-size: 16px; margin: 24px 0 12px; }
+  :is(h1, h2)[tabindex="-1"]:focus { outline: none; }
+  .bar, .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .bar { justify-content: space-between; }
+  form, fieldset, label, .list { display: grid; gap: 8px; min-width: 0; }
+  form { gap: 14px; } fieldset { margin: 0; padding: 8px 0 0; border: 0; } legend { font-weight: 650; padding: 0; }
+  label { font-weight: 500; }
+  input, textarea, select, button { box-sizing: border-box; font: inherit; color: inherit; }
+  input, textarea, select { width: 100%; padding: 7px 10px; border: 1px solid var(--saycode-border, #a9acb2); border-radius: 12px; background: var(--saycode-bg); }
+  textarea { resize: vertical; } input, select { min-height: 36px; }
+  button { width: fit-content; padding: 0 15px; min-height: 36px; border: 1px solid var(--saycode-border, #a9acb2); border-radius: 999px; background: transparent; cursor: pointer; }
+  button.primary { background: var(--saycode-accent, #1b64da); border-color: transparent; color: var(--saycode-accent-contrast, #fff); }
+  button:not(.primary):hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+  button:disabled { opacity: .55; cursor: default; }
+  button:focus-visible { background: color-mix(in srgb, var(--saycode-accent, #1b64da) 14%, var(--saycode-bg, white)); color: var(--saycode-text, #171b23); outline: none; }
+  :is(input, textarea, select):focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--saycode-accent, #1b64da) 18%, transparent); }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .hint, #empty, #no-replies { margin: 0; color: var(--saycode-text-muted, #626874); }
+  .list { list-style: none; padding: 0; }
+  li { border: 1px solid var(--saycode-border, #a9acb2); border-radius: 12px; padding: 10px; overflow-wrap: anywhere; }
+  li p { margin: 4px 0 8px; white-space: pre-wrap; }
+  .source { width: 100%; font-size: 12px; }
+  #review-channel { margin-bottom: 12px; overflow-wrap: anywhere; }
+  .review-kinds button[aria-pressed="true"]:not(:focus-visible) { background: color-mix(in srgb, currentColor 10%, transparent); }
+  .shorts-heading { margin: 14px 0 8px; }
+  #editor .shorts-heading h2 { margin: 0; }
+  #short-form, .short-release { display: grid; gap: 10px; }
+  #short-form { margin-top: 12px; }
+  .short-release p { margin: 0; }
+  .short-release .hint { font-size: 12px; }
+  .short-release output:empty { display: none; }
+  #replies .actions { margin-top: 8px; }
+  .publication-review { margin-top: 8px; }
+  .publication-review summary { width: fit-content; cursor: pointer; }
+  .publication-review p { word-break: keep-all; }
+  #workspace-feedback { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  #workspace-feedback:not(:has(p:not(:empty), button:not([hidden]))) { display: none; }
+  :is(#wizard, #campaign-wizard) > #workspace-feedback { padding: 8px 0 0; }
+  #status { margin: 0; }
+  #status[data-error] { color: var(--saycode-danger, #b42318); }
+  @media (max-width: 470px) { .pair { grid-template-columns: 1fr; } }
+
+  .workspace { display: flex; flex: 1; flex-direction: column; }
+  .toolbar { display: flex; padding: 0 12px; justify-content: flex-end; }
+  .toolbar:not(:has(button:not([hidden]))) { display: none; }
+  .toolbar button { margin-bottom: 8px; }
+  .scene { display: flex; flex: 1; }
+  #editor { display: flex; flex-direction: column; flex: 0 0 min(39%, 350px); min-width: 260px; max-height: calc(100vh - 57px); padding: 12px; border-right: 1px solid var(--saycode-border); }
+  .pane-content { min-height: 0; overflow: auto; padding: 1px 3px 8px; }
+  #editor h1 { font-size: 17px; overflow-wrap: anywhere; }
+  #editor h2, fieldset { margin-top: 14px; }
+  #editor section > label, #editor section > button { margin-top: 8px; }
+  #execution { margin-bottom: 16px; }
+  #editor .pair { grid-template-columns: 1fr; }
+  #canvas { flex: 1; position: relative; min-width: 0; min-height: 380px; background: color-mix(in srgb,var(--saycode-text) 4%,var(--saycode-bg)); }
+  #empty { display: grid; position: absolute; inset: 0; place-items: center; }
+  .tabs { display: flex; flex-wrap: wrap; margin: 8px 0 12px; border-bottom: 1px solid var(--saycode-border); }
+  .tabs button { padding: 0 7px; border: 0; border-radius: 0; border-bottom: 2px solid transparent; }
+  .tabs button[aria-pressed=true] { border-bottom-color: var(--saycode-accent); }
+  .character { position: absolute; width: 132px; top: 0; left: 0; display: grid; justify-items: center; gap: 5px; padding: 4px; border-radius: 12px; }
+  .character[data-selected] { background: color-mix(in srgb,var(--saycode-text) 9%,var(--saycode-bg)); }
+  .character button[data-pick] { display: grid; justify-items: center; width: 100%; padding: 5px; border-color: transparent; border-radius: 10px; gap: 3px; cursor: grab; touch-action: none; user-select: none; }
+  .character button[data-pick]:active { cursor: grabbing; }
+  .character strong { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .avatar { display: grid; place-items: center; background: color-mix(in srgb,var(--saycode-accent) 12%,var(--saycode-bg)); border-radius: 14px; width: 46px; height: 46px; font-size: 26px; }
+  .character .hint { font-size: 12px; }
+  :is(#wizard, #campaign-wizard) { width: min(390px,calc(100% - 28px)); border: 1px solid var(--saycode-border); background: var(--saycode-bg); color: inherit; border-radius: 14px; padding: 16px 20px; }
+  #wizard::backdrop { background: #171b2370; }
+  #wizard h2 { margin: 4px 0 12px; }
+  #answers { display: grid; gap: 7px; }
+  #answers.images { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  #answers label { display: flex; align-items: center; padding: 7px 9px; gap: 8px; border: 1px solid var(--saycode-border); border-radius: 10px; min-height: 38px; }
+  #answers.images label { display: grid; justify-items: center; padding-inline: 3px; }
+  #answers label:has(:checked) { background: color-mix(in srgb,var(--saycode-accent) 10%,var(--saycode-bg)); }
+  #campaign-wizard h2 { margin: 0; }
+  #campaign-wizard form { margin-top: 16px; }
+  #editor[data-campaign] #settings fieldset:not(#work-direction),
+  #editor[data-campaign] #concept-field { display: none; }
+  .campaign-plan { display: grid; gap: 6px; overflow-wrap: anywhere; }
+  .campaign-plan dt { font-weight: 650; }
+  .campaign-plan dd { margin: 0 0 5px; }
+  .campaign-draft { display: grid; gap: 8px; }
+  #campaign-result li > .actions { margin-top: 8px; }
+  #answers input { padding: 0; min-height: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--saycode-accent); }
+  .wizard-actions { margin-top: 16px; }
+  #status { margin: 6px 12px; font-size: 12px; }
+  #status:empty { margin: 0; }
+  @media (max-width: 570px) {
+    .scene { flex-direction: column; }
+    #editor { max-height: 470px; border-right: 0; border-bottom: 1px solid var(--saycode-border); min-width: 0; flex: 0 0 auto; }
+    #canvas { min-height: 300px; }
+  }
+</style>
+<!-- seima-script -->

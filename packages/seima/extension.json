@@ -1,0 +1,65 @@
+{
+  "id": "buzzni.seima",
+  "version": "0.7.0",
+  "apiVersion": 4,
+  "engines": { "saycode": "^1.4.2" },
+  "entrypoint": "index.js",
+  "permissions": ["storage.read", "storage.write", "machine.run"],
+  "activationEvents": [
+    "onCommand:buzzni.seima.open",
+    "onCommand:buzzni.seima.read",
+    "onCommand:buzzni.seima.save",
+    "onCommand:buzzni.seima.render-short",
+    "onCommand:buzzni.seima.campaign-start",
+    "onCommand:buzzni.seima.render-status"
+  ],
+  "contributes": {
+    "commands": [
+      { "id": "buzzni.seima.open", "title": "세이마", "panelId": "buzzni.seima.panel", "integrationEntry": true },
+      { "id": "buzzni.seima.read", "title": "Read Seima workspace" },
+      { "id": "buzzni.seima.save", "title": "Save Seima workspace" },
+      { "id": "buzzni.seima.render-short", "title": "Prepare Sayform short for review" },
+      { "id": "buzzni.seima.campaign-start", "title": "Prepare a marketing campaign for review" },
+      { "id": "buzzni.seima.render-status", "title": "Read Sayform review status" }
+    ],
+    "panels": [
+      { "id": "buzzni.seima.panel", "title": "세이마", "entrypoint": "dist/panel.html", "surfaceSize": "wide" }
+    ],
+    "projectTools": [
+      { "id": "buzzni.seima.workspace", "title": "세이마", "command": "buzzni.seima.open" }
+    ]
+  },
+  "machineCommands": {
+    "version": 1,
+    "profiles": [
+      {
+        "id": "buzzni.seima.auto-review",
+        "executable": "shorts-director",
+        "argv": ["auto-review", "{{runId}}"],
+        "parameters": { "runId": { "type": "string", "maxLength": 32 } },
+        "cwd": "workspaceRoot",
+        "envAllowlist": ["HOME"],
+        "timeoutMs": 300000,
+        "outputLimitBytes": 32768,
+        "stdin": "none",
+        "writeScope": "project",
+        "descendantAllowlist": ["ffmpeg", "ffprobe", "osascript"]
+      },
+      {
+        "id": "buzzni.seima.web-campaign-review",
+        "executable": "shorts-director",
+        "argv": ["web-campaign-review", "{{runId}}", "--brief={{brief}}"],
+        "parameters": {
+          "runId": { "type": "string", "maxLength": 32 },
+          "brief": { "type": "string", "maxLength": 3500 }
+        },
+        "cwd": "workspaceRoot",
+        "envAllowlist": ["HOME"],
+        "timeoutMs": 150000,
+        "outputLimitBytes": 32768,
+        "stdin": "none",
+        "descendantAllowlist": ["codex"]
+      }
+    ]
+  }
+}
