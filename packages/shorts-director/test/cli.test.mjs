@@ -136,7 +136,7 @@ test('chooses release notes ahead of README and skips used topics and symbolic s
   await mkdir(join(root, 'out'))
   await writeFile(join(root, 'README.md'), '# 파일 검색\n프로젝트에서 이름으로 파일을 빠르게 찾습니다.\n')
   const note = 'release-notes/unreleased/review.md'
-  await writeFile(join(root, note), '# 설정 변경 보기 <\n## 변경 내용\n변경한 설정을 <strong>목록</strong>에서 바로 확인할 수 있습니다.\n## 사용 방법\n파일 이름을 눌러 바뀐 줄을 확인합니다.\n')
+  await writeFile(join(root, note), '# 설정 변경 보기 <\n## 변경 내용\n변경한 설정을 <strong>목록</strong>에서 바로 확인할 수 있습니다.\n## 사용 방법\n<a href="https://example.test">파일 이름</a>을 눌러 바뀐 줄을 확인합니다.\n')
   await symlink(join(root, 'README.md'), join(root, 'CHANGELOG.md'))
   const first = await findSeimaTopic(root)
   assert.equal(first.path, note)

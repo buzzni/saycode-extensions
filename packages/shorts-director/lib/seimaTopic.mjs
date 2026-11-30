@@ -37,8 +37,9 @@ async function read(root, path) {
 }
 
 function plain(text) {
-  return text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/https?:\/\/\S+|<[^<>]*>|[<>]/g, '')
+  const labels = text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+  const words = labels.split(/<[^<>]*>|[<>]|https?:\/\/\S+/g).join('')
+  return words
     .replace(/^[\s*+-]+/, '')
     .replace(/[*_`]/g, '')
     .replace(/\s+/g, ' ').trim()
