@@ -7,7 +7,7 @@
   "bin": {
     "shorts-director": "bin/shorts-director.mjs"
   },
-  "files": ["bin", "lib", "README.md", "LICENSE"],
+  "files": ["bin", "lib", "frames", "README.md", "LICENSE"],
   "engines": {
     "node": ">=20"
   },
