@@ -38,8 +38,8 @@ async function read(root, path) {
 
 function plain(text) {
   return text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/https?:\/\/\S+|<[^>]+>/g, '')
-    .replace(/^[\s>*+-]+/, '')
+    .replace(/https?:\/\/\S+|<[^<>]*>|[<>]/g, '')
+    .replace(/^[\s*+-]+/, '')
     .replace(/[*_`]/g, '')
     .replace(/\s+/g, ' ').trim()
 }
