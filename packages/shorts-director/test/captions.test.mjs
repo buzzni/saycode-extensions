@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { captionBox, captionEvents, hookLineOverrun, layoutNarration, scenesLongerThanSpeech, speechPastScene, speechTempo, subtitleChunks, wrapLine } from '../lib/captions.mjs'
+import { captionBox, captionEvents, hookLineOverrun, layoutNarration, narrationStale, scenesLongerThanSpeech, speechPastScene, speechTempo, subtitleChunks, wrapLine } from '../lib/captions.mjs'
 
 test('narration lines are laid out back to back from measured durations with a breath gap', () => {
   const timed = layoutNarration([{ text: '하나', seconds: 1.2 }, { text: '둘', seconds: 0.8 }], { start: 0.5, gap: 0.3 })
@@ -181,4 +181,13 @@ test('the first spoken line has to land inside the three-second hook', () => {
   assert.equal(hookLineOverrun(plan, [{ text: '짧게.', start: 0.2, end: 2.6, moment: 'm1' }]), undefined)
   assert.deepEqual(hookLineOverrun(plan, [{ text: '매출 빠졌다고 쿠폰부터 뿌리면, 마진만 날아가요.', start: 0.2, end: 4.9, moment: 'm1' }]), { end: 4.9, text: '매출 빠졌다고 쿠폰부터 뿌리면, 마진만 날아가요.' })
   assert.equal(hookLineOverrun(plan, []), undefined)
+})
+
+test('takes wait for measured narration: none yet, or lines changed since voice, is reported', () => {
+  const plan = { narration: [{ text: '아니, 전기세가 왜 이래?!' }, { text: '범인은 온풍기예요.' }] }
+  assert.match(narrationStale(plan, []), /voice/)
+  assert.match(narrationStale(plan, [{ text: '아니, 전기세가 왜 이래?!' }]), /바뀌/)
+  assert.match(narrationStale(plan, [{ text: '아니 전기세가 왜 이래' }, { text: '범인은 온풍기예요.' }]), /바뀌/)
+  assert.equal(narrationStale(plan, [{ text: '아니, 전기세가 왜 이래?!' }, { text: '범인은  온풍기예요. ' }]), undefined, 'spacing alone is not a change')
+  assert.equal(narrationStale({ moments: [] }, []), undefined, 'a plan with no narration (a hook trial) is never blocked')
 })

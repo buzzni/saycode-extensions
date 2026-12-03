@@ -82,6 +82,19 @@ export function hookLineOverrun(plan, lines) {
   return { end: round(Number(first.end)), text: first.text }
 }
 
+// 테이크는 말 길이를 잰 뒤에 낸다 — 장면 길이를 말에 맞추기 전에 내면 영상 길이가 고정돼, 말을 늘려 맞추다 빈 소리 구간이 남는다
+// (실측: 0.7~1.1초). 기획에 내레이션이 있는데 아직 재지 않았거나, 잰 뒤 문장이 바뀌었으면 그 이유를, 아니면 undefined.
+export function narrationStale(plan, lines) {
+  const planned = (plan.narration ?? []).map((line) => String(line.text ?? ''))
+  if (planned.length === 0) return undefined
+  if (!lines?.length) return '내레이션 길이를 아직 재지 않았다 — sd voice 로 재고, 장면이 말보다 길다는 알림이 있으면 장면 길이를 맞춘 뒤 낸다'
+  const same = (left, right) => left.replace(/\s+/g, ' ').trim() === right.replace(/\s+/g, ' ').trim()
+  if (planned.length !== lines.length || planned.some((text, index) => !same(text, String(lines[index].text ?? '')))) {
+    return '잰 뒤에 내레이션이 바뀌었다 — sd voice 로 다시 재고 장면 길이를 맞춘 뒤 낸다'
+  }
+  return undefined
+}
+
 // 앞 장면의 말이 제 줄이 있는 다음 장면까지 넘어가면, 앞 줄의 자막 끝이 다음 장면 화면(다른 문구) 위에 뜨고 다음 줄이 늦게 시작한다.
 // 다음 장면에 제 줄이 없으면 앞 줄이 이어 말하는 것으로 보고 알리지 않는다. 0.1초 안쪽은 눈에 띄지 않는다.
 export function speechPastScene(plan, lines, { tolerance = 0.1 } = {}) {

@@ -8,7 +8,7 @@ import { FONTS, MUSIC, ensureAsset } from '../lib/assets.mjs'
 import { fakeSpeech, fakeVideoBackend } from '../lib/backends/fake.mjs'
 import { LTX_TAKE_SECONDS, ltxVideoBackend } from '../lib/backends/ltx.mjs'
 import { qwenSpeech } from '../lib/backends/qwen-tts.mjs'
-import { hookLineOverrun, layoutNarration, scenesLongerThanSpeech, speechPastScene, speechTempo } from '../lib/captions.mjs'
+import { hookLineOverrun, layoutNarration, narrationStale, scenesLongerThanSpeech, speechPastScene, speechTempo } from '../lib/captions.mjs'
 import { loadConfig, loadEnv, loadTts, repositoryEnvFile, saveUserEnv, userConfigDir } from '../lib/config.mjs'
 import { JobStore } from '../lib/jobs.mjs'
 import { LOOKS } from '../lib/looks.mjs'
@@ -22,7 +22,7 @@ import { ACTIVE_STATES, materialPath, resolveTakes, sha256 } from '../lib/takeSt
 import { applyVariant } from '../lib/variants.mjs'
 import { viewerScript } from '../lib/viewer.mjs'
 
-const USAGE = 'usage: shorts-director <init [--ltx-url URL --tts-url URL] [--offline]|doctor|check|voice [--variant ID]|animatic|takes submit|takes poll|takes wait [--minutes N]|takes forget <id>|takes status|render [--variant ID]|sheet [--draft|--variant ID]|cover [--variant ID]|post [--variant ID]|cuts <file>|status|music|looks|formats|choices <frame/look> <frame/look>…|--version>'
+const USAGE = 'usage: shorts-director <init [--ltx-url URL --tts-url URL] [--offline]|doctor|check|voice [--variant ID]|animatic|takes submit [--anyway]|takes poll|takes wait [--minutes N]|takes forget <id>|takes status|render [--variant ID]|sheet [--draft|--variant ID]|cover [--variant ID]|post [--variant ID]|cuts <file>|status|music|looks|formats|choices <frame/look> <frame/look>…|--version>'
 const PACKAGE = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
 const IGNORED = ['.env', 'knowledge/', '.work/', 'stills/', 'takes/', 'audio/', 'out/', 'jobs/']
 const ENV_EXAMPLE = `# 이 프로젝트에서만 다른 서버를 쓸 때만 .env 로 복사해 채운다(.env 는 커밋하지 않는다).
@@ -299,7 +299,13 @@ async function takes() {
   if (sub === 'status') return printJobs(await store.list())
   const unlock = await lockTakes()
   try {
-    if (sub === 'submit') return await submitTakes(await loadPlan(), config, store)
+    if (sub === 'submit') {
+      const plan = await loadPlan()
+      // 테이크는 말 길이를 잰 뒤에 낸다(장면 길이를 말에 맞출 수 있게). 일부러 먼저 내려면 --anyway.
+      const stale = narrationStale(plan, await loadNarration())
+      if (stale && !rest.includes('--anyway')) throw new Error(`${stale} (그래도 내려면 takes submit --anyway)`)
+      return await submitTakes(plan, config, store)
+    }
     if (sub === 'poll') return void await pollTakes(config, store)
     if (sub === 'wait') return await waitTakes(await loadPlan(), config, store)
     if (sub === 'forget') return await forgetTakes(store, args[1])

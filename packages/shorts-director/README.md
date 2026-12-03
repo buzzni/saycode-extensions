@@ -56,6 +56,9 @@ npx -y @buzzni/shorts-director choices steps-clean/clean full/vlog   # out/choic
   multiples, head counts) that have no `facts` entry with a source.
 - Warning for signage-heavy places (convenience stores, stations, shops, billboards…) without a blurred background:
   LTX draws garbled Korean on in-scene signs, and a very shallow depth of field removes it.
+- `takes submit` waits for measured narration: with narration in the plan it refuses until `voice` has measured it, and
+  again when the lines changed since — scene lengths can still follow the speech before the takes fix them (submitting
+  first left 0.7–1.1 s of silent picture). `--anyway` submits regardless; a plan without narration is never held.
 - Takes are recorded before they are submitted and reused when the same request was already downloaded, so a lost
   connection never generates the same take twice.
 - `moments[].from` chains a take from the previous take's last frame — the reliable way to keep the same person.

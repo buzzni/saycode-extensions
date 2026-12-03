@@ -1,7 +1,7 @@
 // 가짜 백엔드로 ①~⑩ 전체 흐름을 실제 ffmpeg 와 글자 렌더러로 돌린다. 영상·음성 서버 호출 없음.
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -215,6 +215,7 @@ test('a photo highlight marks the row with a yellow box and the camera pushes in
     script.moments[1].highlights = [{ x: 0.1, y: 0.6, w: 0.8, h: 0.08 }]
     await writeFile(join(root, 'plan.json'), JSON.stringify(script, null, 2))
     await writeFile(join(root, 'config/settings.json'), JSON.stringify({ fake: true, width: 270, height: 480, fps: 24 }))
+    await run(root, 'voice')
     await run(root, 'takes', 'submit')
     await run(root, 'takes', 'wait')
     await run(root, 'animatic')
@@ -263,6 +264,24 @@ test('a band format puts each scene in the frame window, with the frame around i
     assert.ok(orange(await pixel(5, 200, 240)), 'the photo fills the window')
     assert.ok(!orange(await pixel(5, 135, 440)), 'below the window is the frame, not the photo')
     assert.ok(!orange(await pixel(5, 4, 240)), 'beside the window is the frame margin')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('takes submit waits for measured narration, so scene lengths can still follow the speech', { skip: !canRender && 'needs ffmpeg', timeout: 120_000 }, async () => {
+  const root = await mkdtemp(join(tmpdir(), 'sd-voice-first-'))
+  try {
+    await mkdir(join(root, 'materials'), { recursive: true })
+    await mkdir(join(root, 'config'), { recursive: true })
+    await exec('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=orange:s=640x960', '-frames:v', '1', join(root, 'materials/photo.png')])
+    await writeFile(join(root, 'plan.json'), JSON.stringify(plan(), null, 2))
+    await writeFile(join(root, 'config/settings.json'), JSON.stringify({ fake: true, width: 270, height: 480, fps: 24 }))
+    await assert.rejects(run(root, 'takes', 'submit'), (error) => /sd voice/.test(error.stderr) && error.code !== 0)
+    const jobs = await readdir(join(root, 'jobs')).catch(() => [])
+    assert.deepEqual(jobs.filter((name) => name.endsWith('.json')), [], 'nothing was submitted')
+    await run(root, 'voice')
+    await run(root, 'takes', 'submit')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -355,7 +374,8 @@ test('takes submit without a server address explains what to set', async () => {
   const root = await mkdtemp(join(tmpdir(), 'sd-noserver-'))
   try {
     await writeFile(join(root, 'plan.json'), JSON.stringify(plan()))
-    await assert.rejects(exec(process.execPath, [cli, 'takes', 'submit'], { cwd: root, env: { PATH: process.env.PATH, HOME: root } }), (error) => {
+    // 내레이션을 재기 전이지만 이 시험은 서버 주소 안내를 본다(--anyway).
+    await assert.rejects(exec(process.execPath, [cli, 'takes', 'submit', '--anyway'], { cwd: root, env: { PATH: process.env.PATH, HOME: root } }), (error) => {
       assert.match(error.stderr, /LTX_URL/)
       return true
     })
