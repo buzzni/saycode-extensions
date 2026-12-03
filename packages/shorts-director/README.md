@@ -59,6 +59,10 @@ npx -y @buzzni/shorts-director choices steps-clean/clean full/vlog   # out/choic
 - `takes submit` waits for measured narration: with narration in the plan it refuses until `voice` has measured it, and
   again when the lines changed since — scene lengths can still follow the speech before the takes fix them (submitting
   first left 0.7–1.1 s of silent picture). `--anyway` submits regardless; a plan without narration is never held.
+- `plan.guide: "user"` marks a short made to the user's own guide: `check` drops the director's creative rules (hook
+  candidates, no title-card opening, a cut every three seconds, re-hook, still-image runs, ending, script filler, brand
+  mentions, platform length) and keeps the technical and factual ones (five-second takes, no caption words in video
+  prompts, `materials/` only, fonts, colours and caption places, numbers without a source).
 - Takes are recorded before they are submitted and reused when the same request was already downloaded, so a lost
   connection never generates the same take twice.
 - `moments[].from` chains a take from the previous take's last frame — the reliable way to keep the same person.

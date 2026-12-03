@@ -387,3 +387,23 @@ test('a photo highlight is a box inside the picture, in fractions of the image',
   plan.moments.find((moment) => moment.kind === 'take').highlights = [{ x: 0, y: 0, w: 0.5, h: 0.5 }]
   assert.ok(codes(plan).includes('photo.highlight'), 'only photos take highlights')
 })
+
+test('a plan made to the user\'s own guide drops the creative rules but keeps the technical and factual ones', () => {
+  const shots = (seconds) => [{ seconds, framing: 'wide', action: 'still' }]
+  const plan = {
+    version: 1, title: '내 가이드', aspect: '9:16', target_seconds: 16,
+    moments: [
+      { id: 'm1', kind: 'card', seconds: 6, shots: shots(6), caption: { text: '제목부터', role: 'info' } },
+      { id: 'm2', kind: 'take', place: 'room', seconds: 5, shots: shots(5), video_prompt: 'slow push in on a desk' },
+      { id: 'm3', kind: 'take', place: 'room', seconds: 5, shots: shots(5), video_prompt: 'a calm window, no subtitles' },
+    ],
+  }
+  const codes = (candidate) => validatePlan(candidate).issues.filter((issue) => issue.level === 'error').map((issue) => issue.code)
+  const ours = codes(plan)
+  for (const code of ['hook.options', 'opening.card', 'pace.cuts', 'pace.shot']) assert.ok(ours.includes(code), `${code} without a guide`)
+  const theirs = codes({ ...plan, guide: 'user' })
+  for (const code of ['hook.options', 'opening.card', 'pace.cuts', 'pace.shot']) assert.ok(!theirs.includes(code), `${code} is the user's call`)
+  assert.ok(theirs.includes('prompt.text_words'), 'caption words still make the video model draw fake lettering')
+  assert.ok(codes({ ...plan, guide: 'user', moments: [...plan.moments, { ...plan.moments[1], id: 'm4', seconds: 7, shots: shots(7) }] }).includes('take.seconds'), 'a take still has the server limit')
+  assert.ok(codes({ ...plan, guide: 'mine' }).includes('guide'))
+})
