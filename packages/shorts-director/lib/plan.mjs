@@ -29,6 +29,14 @@ const MOMENT_ID = /^[A-Za-z0-9_-]{1,40}$/
 const COLOR = /^(0x[0-9a-fA-F]{6}|[a-z]{3,20})$/
 // 훅 메커니즘: 손실 회피, 정보 격차, 통념 반박, 구체적 상황·POV, 결과·증거 선공개, 상대가 있는 갈등·대립,
 // 날것의 감정 반응(놀람·당황). 후보는 서로 다른 메커니즘 3개 이상.
+// 사용자 가이드대로 만드는 기획(plan.guide: "user")에서는 총감독의 연출 규칙을 검사하지 않는다 — 구조·길이·리듬·훅은 사용자가 정한다.
+// 기술 제약(테이크 5초, 프롬프트 속 글자, materials/, 글꼴·색·자리)과 사실 확인(출처 없는 숫자)은 그대로 본다.
+export const CREATIVE_CODES = new Set([
+  'hook.options', 'hook.mechanism', 'hook.chosen', 'hook.layers', 'hook.score',
+  'opening.card', 'pace.cuts', 'pace.shot', 'pace.rehook', 'pace.stills',
+  'ending.cta', 'ending.tail', 'script.slop', 'narration.length', 'length.platform', 'brand.mentions',
+])
+
 const BAND_HEADLINE_CHARS = 24
 const BADGE_CHARS = 4
 export const HOOK_MECHANISMS = ['loss', 'gap', 'hot_take', 'situation', 'proof', 'conflict', 'reaction']
@@ -197,7 +205,9 @@ export function validatePlan(plan, { take = LTX_TAKE_SECONDS, frames: frameList 
   issues.push(...postIssues(plan))
   checkVariants(plan, take, issues)
 
-  return { ok: !issues.some((issue) => issue.level === 'error'), issues }
+  if (plan.guide !== undefined && plan.guide !== 'user') error('guide', 'guide 는 "user"(사용자 가이드대로) 하나다 — 총감독이 기획하면 적지 않는다.')
+  const kept = plan.guide === 'user' ? issues.filter((issue) => !CREATIVE_CODES.has(issue.code)) : issues
+  return { ok: !kept.some((issue) => issue.level === 'error'), issues: kept }
 }
 
 // 화면 형식: full(기본) 또는 band(가운데 창 + 영상 내내 남는 위 제목 + 아래 자막, 장르별 틀). 번호(badge)는 단계·순위처럼 짧게.
