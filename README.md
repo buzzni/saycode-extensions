@@ -40,5 +40,5 @@ next to the SDK; see [its README](packages/shorts-director/README.md).
 
 `ai-plugins/claude/saycode` is the Claude Code plugin that connects Claude Code to Saycode with a personal key (MCP
 tools, `/saycode:status`, `/saycode:save`, `/saycode:connect`, and a one-line summary when a session starts). Its
-marketplace is `.claude-plugin/marketplace.json`; install it pinned to a `saycode-plugin-v*` tag as
+marketplace is `.claude-plugin/marketplace.json`; install it pinned to a release's full commit SHA as
 [its README](ai-plugins/claude/saycode/README.md) shows.

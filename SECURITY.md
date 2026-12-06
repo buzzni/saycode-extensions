@@ -19,7 +19,20 @@ Saycode Desktop extensions have no public marketplace or automatic updates in v1
 selected local artifact and review its requested permissions.
 
 The one exception is the Claude Code plugin in `ai-plugins/claude/saycode`, listed in this repository's public
-Claude Code marketplace (`.claude-plugin/marketplace.json`). Install it only from a `saycode-plugin-v*` release tag
-or a full commit SHA, as its [README](ai-plugins/claude/saycode/README.md) shows; a marketplace added that way does
-not follow `main`. `/ai-plugins/` and `/.claude-plugin/` have code owners (`.github/CODEOWNERS`) who review every
-change, and release tags are cut only from reviewed `main` commits.
+Claude Code marketplace (`.claude-plugin/marketplace.json`). Install it only pinned to a release's full 40-character
+commit SHA, as its [README](ai-plugins/claude/saycode/README.md) shows; a marketplace added that way does not follow
+`main` or any branch. Each release's SHA is published in its release notes and on Saycode Settings > External AI
+tools.
+
+Release tags (`saycode-plugin-v<version>`) are informational aliases, not an install pin: Claude Code fetches a
+`#ref` with `git clone --branch`, which picks a branch over a tag of the same name.
+
+Publishing a release SHA requires all of the following:
+
+- `main` requires a code owner review (`.github/CODEOWNERS` covers `/ai-plugins/` and `/.claude-plugin/`) before
+  merge, so a release commit is a reviewed `main` commit.
+- A tag ruleset covers `refs/tags/saycode-plugin-v*`, so only maintainers can create, move, or delete release tags.
+- A branch ruleset forbids creating `refs/heads/saycode-plugin-*`, so no branch can shadow a release tag name.
+- The `Saycode plugin tag` workflow (`.github/workflows/saycode-plugin-tag.yml`) passes for the tag: the tagged
+  commit is an ancestor of `main` and the tag version equals the version in `plugin.json` (and in the marketplace
+  entry, if it has one). If it fails, delete the tag and do not publish its SHA.
