@@ -373,7 +373,10 @@ test('hook never prints a line that contains the key, even split by spaces or in
 
 test('hook command exits 0 without node and runs the script when node is there', async () => {
   const { hooks } = await readJson(join(pluginRoot, 'hooks/hooks.json'))
-  const command = hooks.SessionStart[0].hooks[0].command
+  // Run a fixed copy, pinned equal to the shipped command, so the shell never gets text read from a file.
+  const command =
+    'command -v node >/dev/null 2>&1 || exit 0; node "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.mjs" 2>/dev/null; exit 0'
+  assert.equal(hooks.SessionStart[0].hooks[0].command, command)
   const server = await startServer(json(200, { line: 'Saycode: 열린 요청 1건' }))
   const runCommand = (path) => new Promise((resolve) => {
     execFile('/bin/sh', ['-c', command], {
