@@ -1,0 +1,28 @@
+{
+  "name": "saycode",
+  "version": "0.1.0",
+  "description": "Connect Claude Code to Saycode: read your projects and deployments, save this conversation, connect this folder, and see open Saycode requests when a session starts.",
+  "author": {
+    "name": "Buzzni Inc.",
+    "url": "https://saycode.ai"
+  },
+  "homepage": "https://github.com/buzzni/saycode-extensions/tree/main/ai-plugins/claude/saycode",
+  "repository": "https://github.com/buzzni/saycode-extensions",
+  "license": "MIT",
+  "keywords": ["saycode", "mcp"],
+  "userConfig": {
+    "apiKey": {
+      "type": "string",
+      "title": "Saycode personal key",
+      "description": "The spk_ key from Saycode Settings > External AI tools. Stored in your OS secure storage.",
+      "sensitive": true,
+      "required": true
+    },
+    "apiBaseUrl": {
+      "type": "string",
+      "title": "Saycode address",
+      "description": "Saycode web address without a trailing slash. Keep the default unless your organization uses another Saycode address.",
+      "default": "https://saycode.ai"
+    }
+  }
+}

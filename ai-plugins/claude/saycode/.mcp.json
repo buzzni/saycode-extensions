@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "saycode-remote": {
+      "type": "http",
+      "url": "${user_config.apiBaseUrl}/mcp/external",
+      "headers": {
+        "Authorization": "Bearer ${user_config.apiKey}"
+      }
+    }
+  }
+}
