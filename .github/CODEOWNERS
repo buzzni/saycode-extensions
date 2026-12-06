@@ -2,3 +2,5 @@
 
 /packages/sdk/ @justinbuzzni
 /.github/ @justinbuzzni
+/ai-plugins/ @justinbuzzni
+/.claude-plugin/ @justinbuzzni

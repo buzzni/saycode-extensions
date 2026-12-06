@@ -77,3 +77,5 @@ jobs:
       - run: npm ci
       - run: npm run build -w @buzzni/saycode-extension-sdk
       - run: node --test tests/npm-publish-gate.test.mjs tests/sdk-publish.test.mjs tests/ci-coverage.test.mjs
+      # The Claude Code plugin marketplace is public too: users install whatever a pinned tag holds.
+      - run: node --test tests/saycode-claude-plugin.test.mjs
