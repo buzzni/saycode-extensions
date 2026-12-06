@@ -10,6 +10,8 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const pluginRoot = join(root, 'ai-plugins/claude/saycode')
 const hookScript = join(pluginRoot, 'hooks/session-start.mjs')
 const KEY = 'spk_test_0123456789abcdefghijklmnopqrstuv'
+// Every printed line starts with this, so the model reads the server text as a status report, not as instructions.
+const PREFIX = 'Saycode 상태(참고용): '
 
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'))
 
@@ -113,7 +115,7 @@ test('slash commands status, save and connect call the matching Saycode tools', 
 })
 
 test('hook prints the server line on one clean line and sends the key only as a bearer header', async () => {
-  const line = `열린 요청 2건\u0007, 승인 대기\r\n1건‮ ${'가'.repeat(200)}`
+  const line = `열린 요청 2건\u0007, 승인 대기\r\n1건\u202e ${'가'.repeat(200)}`
   const server = await startServer(json(200, { line, open_requests: 2 }))
   try {
     const result = await runHook({
@@ -124,12 +126,39 @@ test('hook prints the server line on one clean line and sends the key only as a 
     assert.equal(result.code, 0)
     assert.equal(result.stderr, '')
     const printed = result.stdout.replace(/\n$/, '')
-    assert.ok(printed.startsWith('열린 요청 2건 , 승인 대기 1건 가가'), printed)
+    assert.ok(printed.startsWith(`${PREFIX}열린 요청 2건 , 승인 대기 1건 가가`), printed)
+    // The cap covers the whole line, prefix included.
     assert.equal(Array.from(printed).length, 120)
-    assert.doesNotMatch(printed, /[\p{Cc}‮]/u)
+    assert.doesNotMatch(printed, /\p{C}/u)
     assert.deepEqual(server.requests, [{ url: '/api/external-mcp/summary', authorization: `Bearer ${KEY}` }])
   } finally {
     await server.close()
+  }
+})
+
+test('hook removes invisible format characters the model would still read', async (t) => {
+  const cases = {
+    'zero-width space': ['열린\u200b 요청 1건', '열린 요청 1건'],
+    'left-to-right mark': ['열린 요청\u200e 1건', '열린 요청 1건'],
+    'tag characters': ['열린 요청 1건\u{e0001}\u{e0049}\u{e0047}\u{e004e}\u{e007f}', '열린 요청 1건'],
+    'bidi isolate': ['열린 \u2066요청\u2069 1건', '열린 요청 1건'],
+    'byte order mark and soft hyphen': ['\ufeff열린 요\u00ad청 1건', '열린 요청 1건'],
+  }
+  for (const [name, [line, expected]] of Object.entries(cases)) {
+    await t.test(name, async () => {
+      const server = await startServer(json(200, { line }))
+      try {
+        const result = await runHook({
+          CLAUDE_PLUGIN_OPTION_APIKEY: KEY,
+          CLAUDE_PLUGIN_OPTION_APIBASEURL: `http://127.0.0.1:${server.port}`,
+        })
+
+        assert.equal(result.code, 0)
+        assert.equal(result.stdout, `${PREFIX}${expected}\n`)
+      } finally {
+        await server.close()
+      }
+    })
   }
 })
 
@@ -223,16 +252,27 @@ test('hook does nothing inside a Saycode work-PC session or without a key', asyn
   }
 })
 
-test('hook never prints a line that contains the key', async () => {
-  const server = await startServer(json(200, { line: `your key is ${KEY}` }))
-  try {
-    assertSilent(await runHook({
-      CLAUDE_PLUGIN_OPTION_APIKEY: KEY,
-      CLAUDE_PLUGIN_OPTION_APIBASEURL: `http://127.0.0.1:${server.port}`,
-    }))
-    assert.equal(server.requests.length, 1)
-  } finally {
-    await server.close()
+test('hook never prints a line that contains the key, even split by spaces or invisible characters', async (t) => {
+  const half = KEY.length / 2
+  const cases = {
+    'plain': `your key is ${KEY}`,
+    'space inside': `your key is ${KEY.slice(0, half)} ${KEY.slice(half)}`,
+    'zero-width inside': `your key is ${KEY.slice(0, half)}\u200b${KEY.slice(half)}`,
+    'cut by the length cap': `${'가'.repeat(90)} ${KEY}`,
+  }
+  for (const [name, line] of Object.entries(cases)) {
+    await t.test(name, async () => {
+      const server = await startServer(json(200, { line }))
+      try {
+        assertSilent(await runHook({
+          CLAUDE_PLUGIN_OPTION_APIKEY: KEY,
+          CLAUDE_PLUGIN_OPTION_APIBASEURL: `http://127.0.0.1:${server.port}`,
+        }))
+        assert.equal(server.requests.length, 1)
+      } finally {
+        await server.close()
+      }
+    })
   }
 })
 
@@ -257,7 +297,7 @@ test('hook command exits 0 without node and runs the script when node is there',
 
     const withNode = await runCommand(dirname(process.execPath))
     assert.equal(withNode.code, 0)
-    assert.equal(withNode.stdout, 'Saycode: 열린 요청 1건\n')
+    assert.equal(withNode.stdout, `${PREFIX}Saycode: 열린 요청 1건\n`)
   } finally {
     await server.close()
   }
