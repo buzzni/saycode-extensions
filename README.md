@@ -37,3 +37,8 @@ enables it only after the user confirms from the new-project **Templates** tab. 
 `packages/shorts-director` is the public npm CLI `@buzzni/shorts-director` that a shorts-director agent skill runs
 through `npx` (plan checks, LTX video takes, Qwen TTS narration, ffmpeg assembly). The release workflow publishes it
 next to the SDK; see [its README](packages/shorts-director/README.md).
+
+`ai-plugins/claude/saycode` is the Claude Code plugin that connects Claude Code to Saycode with a personal key (MCP
+tools, `/saycode:status`, `/saycode:save`, `/saycode:connect`, and a one-line summary when a session starts). Its
+marketplace is `.claude-plugin/marketplace.json`; install it pinned to a `saycode-plugin-v*` tag as
+[its README](ai-plugins/claude/saycode/README.md) shows.

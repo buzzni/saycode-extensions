@@ -15,5 +15,11 @@ reporter and Saycode maintainers; do not include real production credentials in 
 Either way, include the affected SDK/API version, a minimal extension package, and reproduction steps without
 real credentials.
 
-Public marketplace installation and automatic updates are not supported in v1. Users must install an explicitly
+Saycode Desktop extensions have no public marketplace or automatic updates in v1. Users must install an explicitly
 selected local artifact and review its requested permissions.
+
+The one exception is the Claude Code plugin in `ai-plugins/claude/saycode`, listed in this repository's public
+Claude Code marketplace (`.claude-plugin/marketplace.json`). Install it only from a `saycode-plugin-v*` release tag
+or a full commit SHA, as its [README](ai-plugins/claude/saycode/README.md) shows; a marketplace added that way does
+not follow `main`. `/ai-plugins/` and `/.claude-plugin/` have code owners (`.github/CODEOWNERS`) who review every
+change, and release tags are cut only from reviewed `main` commits.
