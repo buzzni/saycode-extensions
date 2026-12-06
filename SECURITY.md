@@ -29,8 +29,9 @@ Release tags (`saycode-plugin-v<version>`) are informational aliases, not an ins
 
 Publishing a release SHA requires all of the following:
 
-- `main` requires a code owner review (`.github/CODEOWNERS` covers `/ai-plugins/` and `/.claude-plugin/`) before
-  merge, so a release commit is a reviewed `main` commit.
+- `main` requires an approving review before merge, so a release commit is a reviewed `main` commit.
+  `.github/CODEOWNERS` routes changes to `/ai-plugins/` and `/.claude-plugin/` to their owner for review; it is not
+  a separate merge gate.
 - A tag ruleset covers `refs/tags/saycode-plugin-v*`, so only maintainers can create, move, or delete release tags.
 - A branch ruleset forbids creating `refs/heads/saycode-plugin-*`, so no branch can shadow a release tag name.
 - The `Saycode plugin tag` workflow (`.github/workflows/saycode-plugin-tag.yml`) passes for the tag: the tagged
