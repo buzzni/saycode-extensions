@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { access, readFile } from 'node:fs/promises'
+import { access, readFile, readdir } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+
+import { tagProblems } from '../scripts/lib/saycodePluginTag.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const pluginRoot = join(root, 'ai-plugins/claude/saycode')
@@ -80,6 +82,71 @@ test('plugin asks for a secret key and an address that defaults to production', 
   assert.equal(plugin.userConfig.apiKey.default, undefined)
   assert.equal(plugin.userConfig.apiBaseUrl.default, 'https://saycode.ai')
   assert.notEqual(plugin.userConfig.apiBaseUrl.sensitive, true)
+})
+
+test('plugin.json and the marketplace entry agree on the version a release tag must carry', async () => {
+  const plugin = await readJson(join(pluginRoot, '.claude-plugin/plugin.json'))
+  const marketplace = await readJson(join(root, '.claude-plugin/marketplace.json'))
+
+  assert.deepEqual(tagProblems({ tag: `saycode-plugin-v${plugin.version}`, plugin, marketplace }), [])
+})
+
+test('release tag check rejects a tag or marketplace entry that does not match plugin.json', () => {
+  const plugin = { name: 'saycode', version: '0.2.0' }
+  const marketplace = { plugins: [{ name: 'saycode', source: './ai-plugins/claude/saycode' }] }
+  const withEntryVersion = (version) => ({ plugins: [{ ...marketplace.plugins[0], version }] })
+
+  assert.deepEqual(tagProblems({ tag: 'saycode-plugin-v0.2.0', plugin, marketplace }), [])
+  assert.deepEqual(tagProblems({ tag: 'saycode-plugin-v0.2.0', plugin, marketplace: withEntryVersion('0.2.0') }), [])
+  assert.equal(tagProblems({ tag: 'saycode-plugin-v0.1.0', plugin, marketplace }).length, 1)
+  assert.equal(tagProblems({ tag: 'v0.2.0', plugin, marketplace }).length, 1)
+  assert.equal(tagProblems({ tag: 'saycode-plugin-v0.2.0', plugin, marketplace: withEntryVersion('0.1.0') }).length, 1)
+  assert.equal(tagProblems({ tag: 'saycode-plugin-v0.2.0', plugin, marketplace: { plugins: [] } }).length, 1)
+})
+
+test('release tag check command fails on a tag that does not match plugin.json', async () => {
+  const plugin = await readJson(join(pluginRoot, '.claude-plugin/plugin.json'))
+  const check = (tag) => new Promise((resolve) => {
+    execFile(process.execPath, [join(root, 'scripts/check-saycode-plugin-tag.mjs'), tag], { cwd: root },
+      (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }))
+  })
+
+  assert.equal((await check(`saycode-plugin-v${plugin.version}`)).code, 0)
+  const wrong = await check('saycode-plugin-v9.9.9')
+  assert.equal(wrong.code, 1)
+  assert.match(wrong.stderr, /9\.9\.9/)
+})
+
+// GitHub filter patterns: `*` matches anything but `/`, `**` matches anything.
+function tagFilterMatches(pattern, tag) {
+  const escape = (text) => text.replace(/[.+?^$(){}|[\]\\]/g, '\\$&')
+  const source = pattern.split('**').map((part) => part.split('*').map(escape).join('[^/]*')).join('.*')
+  return new RegExp(`^${source}$`).test(tag)
+}
+
+test('a saycode-plugin-v* tag runs only the plugin tag workflow, which checks main ancestry and the version', async () => {
+  const directory = join(root, '.github/workflows')
+  const source = await readFile(join(directory, 'saycode-plugin-tag.yml'), 'utf8')
+
+  assert.match(source, /^on:\n  push:\n    tags: \['saycode-plugin-v\*'\]\n\n/m)
+  assert.match(source, /git merge-base --is-ancestor "\$GITHUB_SHA" refs\/remotes\/origin\/main/)
+  assert.match(source, /node scripts\/check-saycode-plugin-tag\.mjs "\$GITHUB_REF_NAME"/)
+  assert.match(source, /fetch-depth: 0/)
+
+  // Any other workflow a plugin tag could start (release.yml listens to v*) would build or publish from it.
+  const others = (await readdir(directory)).filter((name) => name.endsWith('.yml') && name !== 'saycode-plugin-tag.yml')
+  for (const name of others) {
+    const other = await readFile(join(directory, name), 'utf8')
+    if (/^  push:/m.test(other)) {
+      assert.match(other, /^  push:\n    (branches|tags):/m, `${name}: a push trigger without branches or tags runs on every tag`)
+    }
+    const patterns = [...other.matchAll(/^\s*tags:\s*\[([^\]]*)\]/gm)]
+      .flatMap((match) => match[1].split(',').map((pattern) => pattern.trim().replace(/^['"]|['"]$/g, '')))
+    for (const pattern of patterns) {
+      assert.equal(tagFilterMatches(pattern, 'saycode-plugin-v0.1.0'), false, `${name} would run on plugin tags (${pattern})`)
+    }
+  }
+  assert.ok(tagFilterMatches('v*', 'v1.2.3') && !tagFilterMatches('v*', 'saycode-plugin-v1.2.3'))
 })
 
 test('MCP server sends the key as a bearer header to the configured address', async () => {

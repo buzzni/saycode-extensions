@@ -1,0 +1,35 @@
+name: Saycode plugin tag
+
+# Users install the Claude Code plugin by pinning the marketplace to a release's commit SHA (or, as an alias, its
+# saycode-plugin-v* tag). This fails the tag when it points outside main or names another version than the
+# plugin ships. A failed run means the tag must be deleted and its SHA must not be published.
+# The trigger deliberately does not overlap release.yml (v*), which builds and publishes other packages.
+on:
+  push:
+    tags: ['saycode-plugin-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history so the ancestry check below can walk from the tag to main.
+          fetch-depth: 0
+      - name: Require the tagged commit to be on main
+        # The tag checkout configures a tag-only fetch refspec; name the destination ref explicitly.
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Require the tag to match the plugin version
+        run: node scripts/check-saycode-plugin-tag.mjs "$GITHUB_REF_NAME"
+      - run: node --test tests/saycode-claude-plugin.test.mjs
+      - name: Report the commit to pin
+        run: |
+          echo "Install pin for $GITHUB_REF_NAME: buzzni/saycode-extensions#$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
