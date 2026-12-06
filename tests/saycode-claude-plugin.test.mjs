@@ -41,10 +41,10 @@ const json = (status, body) => (_request, response) => {
 
 // Runs the hook with only the given environment — never the test runner's, which may itself be a Saycode
 // session.
-function runHook(env) {
+function runHook(env, nodeOptions = []) {
   return new Promise((resolve) => {
     const started = Date.now()
-    execFile(process.execPath, [hookScript], { env: { PATH: process.env.PATH, ...env }, timeout: 10_000 },
+    execFile(process.execPath, [...nodeOptions, hookScript], { env: { PATH: process.env.PATH, ...env }, timeout: 10_000 },
       (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr, elapsed: Date.now() - started }))
   })
 }
@@ -229,6 +229,34 @@ test('hook never sends the key over plain http to a non-local address', async ()
     assert.equal(server.requests.length, 0)
   } finally {
     await server.close()
+  }
+})
+
+test('hook calls only https addresses or plain http on this computer', async (t) => {
+  // Every fetch "succeeds" without touching the network, so a weakened address check shows up as a printed
+  // line instead of hiding behind a DNS failure.
+  const fakeFetch = "globalThis.fetch = async (url) => ({ ok: true, json: async () => ({ line: `reached ${url}` }) })"
+  const withFakeFetch = ['--import', `data:text/javascript,${encodeURIComponent(fakeFetch)}`]
+  const run = (baseUrl) => runHook({ CLAUDE_PLUGIN_OPTION_APIKEY: KEY, CLAUDE_PLUGIN_OPTION_APIBASEURL: baseUrl }, withFakeFetch)
+
+  for (const baseUrl of ['https://saycode.example', 'http://localhost:8080', 'http://127.0.0.1:8080']) {
+    await t.test(`calls ${baseUrl}`, async () => {
+      const result = await run(baseUrl)
+      assert.equal(result.stdout, `${PREFIX}reached ${baseUrl}/api/external-mcp/summary\n`)
+    })
+  }
+  const refused = [
+    'http://localhost.evil.example',
+    'http://127.0.0.1.evil.example',
+    'http://evil.example',
+    'http://0.0.0.0:8080',
+    'ftp://localhost',
+    'file:///etc',
+  ]
+  for (const baseUrl of refused) {
+    await t.test(`refuses ${baseUrl}`, async () => {
+      assertSilent(await run(baseUrl))
+    })
   }
 })
 
