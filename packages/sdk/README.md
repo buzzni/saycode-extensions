@@ -291,3 +291,22 @@ A panel cannot see these codes: the panel bridge carries only an error message. 
 instead of throwing it, as the Moai extension does.
 
 `managedLocalTool` declares exact HTTPS artifacts, archive/executable hashes, platform-specific signing checks and fixed argv operations with bounded typed JSON inputs. `localTools.inspect/install/control` are separate grants; installation never grants ongoing control. `localBrowser.setup` accepts profiles/management/pair/status/cancel/revoke and never accepts caller identity, viewerKey or tokens from extension code. Core resolves the local personal machine and authenticated caller. Cancellation reports remote uncertainty instead of promising that a shared native service stopped. `computer-control` owns the CUA metadata/recipe; Desktop owns admission, process lifetime and package smoke. These contracts require the matching unreleased host/Happy sources and are not a statement of current release availability.
+
+## External bot provider v1
+
+Use the Dots package in the workspace at `packages/dots/extension.json` as a template. Set Extension API 4, only the
+`externalBots.registerProvider` permission, no activation events and only
+`contributes.externalBotProviders`. Type the entries as `ExternalBotProvider`. Use a stable
+namespaced provider ID and an English guide. Korean, Japanese and Chinese guides are optional.
+Include connect, subscribe, renew and stop instructions as plain text. Keep addresses, credentials,
+account data and message contents out of the manifest. The host handles those separately.
+
+Start with `deliveryCandidates: ['manual']` and `eventNames: []` for a new connector.
+After testing the provider's event support, add `mcp_events` and use only
+`message.created`. The host requires a user grant, a matching provider registration from
+the organization and a verified round trip before reporting automatic delivery. Removing
+the extension does not disconnect an existing server connection. Use the server controls too.
+
+From the workspace root, run `npm run build -w packages/sdk -w packages/test-host`,
+`node --test tests/external-bots.test.mjs` and `npm run pack -w packages/dots`.
+The test host exports `collectExternalBotProviders` for declarative tests without loading extension code.
