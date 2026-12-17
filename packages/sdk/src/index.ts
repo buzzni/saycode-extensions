@@ -248,3 +248,5 @@ export type {
 } from './channelNormalize.js'
 
 export type { ManagedLocalTool, ManagedToolArtifact, ManagedToolOperation } from './managedLocalTool.js'
+
+export type { ExternalBotProvider, BotGuide } from './externalBotProvider.js'

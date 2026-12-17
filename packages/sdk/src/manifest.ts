@@ -1,3 +1,4 @@
+import { parseExternalBotProviders, type ExternalBotProvider } from './externalBotProvider.js'
 import { parseManagedLocalTool, type ManagedLocalTool } from './managedLocalTool.js'
 import {
   assertExtensionLaunchHooks, parseExtensionSessionHooks, parseExtensionWorktreeHooks,
@@ -8,6 +9,7 @@ export type {
 } from './launchHooks.js'
 export { LAUNCH_HOOKS_MINIMUM_ENGINE, SESSION_HOOK_ACTIVATION_PREFIX } from './launchHooks.js'
 export const EXTENSION_PERMISSIONS = [
+  'externalBots.registerProvider',
   'assets.read', 'assets.write', 'files.select', 'drafts.prepare',
   'projects.read', 'remoteFiles.read', 'remoteFiles.write', 'machine.execute', 'machine.run',
   'network.fetch', 'content.generate', 'notifications.show', 'storage.read', 'storage.write',
@@ -105,6 +107,7 @@ export interface ExtensionFileViewer { id: string; title: string; extensions: st
 /** A static script (one function expression `(element) => result`) Desktop runs in the page for an element the user picked; API 4. */
 export interface ExtensionElementPickInspector { id: string; title: string; script: string }
 export interface ExtensionContributions {
+  externalBotProviders?: ExternalBotProvider[]
   fileViewers?: ExtensionFileViewer[]
   elementPickInspectors?: ExtensionElementPickInspector[]
   commands?: ExtensionCommandContribution[]
@@ -562,6 +565,8 @@ export function parseExtensionManifest(
     throw new Error('manifest.machineCommands: machineCommands and machine.run permission must be declared together')
   }
   const contributions = record(raw.contributes, 'manifest.contributes')
+  const externalBotProviders = parseExternalBotProviders(contributions.externalBotProviders, apiVersion, permissions, raw.activationEvents)
+  if (externalBotProviders && Object.keys(contributions).some(key => key !== 'externalBotProviders' && contributions[key] !== undefined)) throw new Error('External bot extensions must be declarative only')
   if (apiVersion < 4 && contributions.fileViewers !== undefined) throw new Error('fileViewers requires API 4')
   const fileViewers = contributions.fileViewers === undefined ? undefined : list(contributions.fileViewers, 'fileViewers').map((item, index) => {
     if (apiVersion < 4 || !permissions.includes('filePreviews.read')) throw new Error('fileViewers requires API 4 and filePreviews.read')
@@ -780,6 +785,7 @@ export function parseExtensionManifest(
     activationEvents,
     contributes: {
       commands, settings, panels, projectTemplates, machineActions, projectTools, artifactActions, channels, fileViewers, elementPickInspectors,
+      ...(externalBotProviders ? { externalBotProviders } : {}),
       // Only present when declared, so manifests without hooks parse to exactly the shape they did before.
       ...(sessionHooks === undefined ? {} : { sessionHooks }),
       ...(worktreeHooks === undefined ? {} : { worktreeHooks }),
