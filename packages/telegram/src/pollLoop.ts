@@ -3,6 +3,12 @@ import type { ExtensionContext, JsonValue } from '@buzzni/saycode-extension-sdk'
 import { nextTelegramPollDelayMs, TELEGRAM_POLL_BASE_MS } from './backoff.js'
 import { parseTelegramCommand } from './commands.js'
 
+/**
+ * How many times Core may refuse one message (it answered, with a code) before the loop moves past
+ * it. Not a timeout: a call Core never answered may still be running there and is retried in place.
+ */
+const MAX_CORE_REFUSALS = 3
+
 /** The subset of `channels.receive`'s envelope this adapter reads. Core mints and owns the rest. */
 export interface TelegramInboundEnvelope {
   eventHandle: string
@@ -27,6 +33,8 @@ export interface TelegramPollRuntimeDeps {
   sleep?(ms: number): Promise<void>
   mintClientRequestId?(): string
   onError?(error: unknown): void
+  /** The empty-window ceiling; raised when Core sends intake hints, since a hint wakes the loop. */
+  idleMaxMs?: number
 }
 
 export interface TelegramPollRuntime {
@@ -34,6 +42,12 @@ export interface TelegramPollRuntime {
   start(): void
   /** Idempotent and awaitable: resolves once the in-flight iteration has actually exited. */
   stop(): Promise<void>
+  /**
+   * Core queued something: ask now instead of waiting out the idle delay. A hint that arrives while
+   * a receive is already out is kept for the next wait, because that receive may have read the
+   * queue just before the message landed.
+   */
+  hint(): void
 }
 
 /**
@@ -123,6 +137,9 @@ export function createTelegramPollRuntime(deps: TelegramPollRuntimeDeps): Telegr
   let cancelPendingDelay: (() => void) | null = null
   // Bounded FIFO: `Set` preserves insertion order, so the oldest key is always `.values().next()`.
   const dispatched = new Set<string>()
+  const refusals = new Map<string, number>()
+
+  let pendingHint = false
 
   function wake(): void {
     cancelPendingDelay?.()
@@ -130,6 +147,7 @@ export function createTelegramPollRuntime(deps: TelegramPollRuntimeDeps): Telegr
   }
 
   async function delay(ms: number): Promise<void> {
+    if (pendingHint) { pendingHint = false; return }
     if (deps.sleep) return deps.sleep(ms)
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, ms)
@@ -142,12 +160,28 @@ export function createTelegramPollRuntime(deps: TelegramPollRuntimeDeps): Telegr
   }
 
   function rememberDispatched(key: string): void {
+    refusals.delete(key)
     if (dispatched.has(key)) return
     dispatched.add(key)
     if (dispatched.size > dedupeCapacity) {
       const oldest = dispatched.values().next().value
       if (oldest !== undefined) dispatched.delete(oldest)
     }
+  }
+
+  /**
+   * Whether to stop retrying a message Core itself refused and move on. One such message used to
+   * hold its whole batch unacknowledged, and every message after it unanswered, for good.
+   */
+  function giveUpAfterRefusal(event: TelegramInboundEnvelope, error: unknown): boolean {
+    const code = (error as { code?: unknown } | null | undefined)?.code
+    // HOST_BUSY is the host's own back-pressure, not a verdict on this message.
+    if (typeof code !== 'string' || code === 'HOST_BUSY') return false
+    const key = `${event.connectionRevision}:${event.semanticMessageId}`
+    const count = (refusals.get(key) ?? 0) + 1
+    if (count < MAX_CORE_REFUSALS) { refusals.set(key, count); return false }
+    rememberDispatched(key)
+    return true
   }
 
   async function receive(currentEpoch: number): Promise<TelegramReceiveResult | null> {
@@ -190,7 +224,7 @@ export function createTelegramPollRuntime(deps: TelegramPollRuntimeDeps): Telegr
     } catch (error) {
       if (currentEpoch !== epoch) return
       deps.onError?.(error)
-      delayMs = nextTelegramPollDelayMs(delayMs, false)
+      delayMs = nextTelegramPollDelayMs(delayMs, false, true)
       await delay(delayMs)
       return
     }
@@ -203,6 +237,7 @@ export function createTelegramPollRuntime(deps: TelegramPollRuntimeDeps): Telegr
         if (!(await dispatch(event, currentEpoch))) { batchComplete = false; break }
       } catch (error) {
         deps.onError?.(error)
+        if (currentEpoch === epoch && giveUpAfterRefusal(event, error)) continue
         batchComplete = false
         break
       }
@@ -225,7 +260,7 @@ export function createTelegramPollRuntime(deps: TelegramPollRuntimeDeps): Telegr
       }
     }
 
-    delayMs = nextTelegramPollDelayMs(delayMs, batchComplete && hadEvents)
+    delayMs = nextTelegramPollDelayMs(delayMs, batchComplete && hadEvents, !batchComplete, deps.idleMaxMs)
     await delay(delayMs)
   }
 
@@ -245,6 +280,10 @@ export function createTelegramPollRuntime(deps: TelegramPollRuntimeDeps): Telegr
         .catch((error) => deps.onError?.(error))
         .then(() => { inFlightGenerations.delete(generation) })
       inFlightGenerations.add(generation)
+    },
+    hint() {
+      if (cancelPendingDelay) wake()
+      else pendingHint = true
     },
     async stop() {
       epoch += 1
