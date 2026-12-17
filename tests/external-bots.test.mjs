@@ -42,3 +42,33 @@ test('invalid v1 metadata and additional permissions fail validation', async () 
   raw.contributes.externalBotProviders.push(raw.contributes.externalBotProviders[0])
   assert.throws(()=>parse(raw))
 })
+
+test('Muse and Claude Duet expose only manual inbox actions alongside Dots', async () => {
+  const all = [await load()]
+  for (const [folder, id, name, onboarding] of [
+    ['muse', 'meta.muse', 'Muse', 'chat'],
+    ['claude-duet', 'anthropic.duet', 'Claude Duet', 'connector'],
+  ]) {
+    const raw = JSON.parse(await readFile(new URL(`../packages/${folder}/extension.json`, import.meta.url), 'utf8'))
+    assert.equal(raw.id, 'buzzni.' + folder)
+    assert.deepEqual(raw.permissions, [grant])
+    assert.deepEqual(raw.activationEvents, [])
+    const [p] = parse(raw).contributes.externalBotProviders
+    assert.equal(p.providerId, id)
+    assert.equal(p.displayName, name)
+    assert.equal(p.onboarding, onboarding)
+    assert.deepEqual(p.deliveryCandidates, ['manual'])
+    assert.deepEqual(p.eventNames, [])
+    for (const lang of ['ko', 'en', 'ja', 'zh']) {
+      const g = p.guides[lang]
+      assert.ok(g.connect.includes(name))
+      for (const tool of ['check_in', 'claim_task', 'post_reply']) assert.ok(g.subscribe.includes(tool))
+      assert.doesNotMatch(JSON.stringify(g), /message\.created|whsec_|https?:|bearer |@/i)
+    }
+    all.push(raw)
+  }
+  const options = { supportedApiVersion: 4, approvedPermissions: [grant] }
+  assert.equal(host.collectExternalBotProviders(all, options).length, 3)
+  assert.deepEqual(host.collectExternalBotProviders(all, { ...options, approvedPermissions: [] }), [])
+  assert.throws(() => host.collectExternalBotProviders([...all, all[1]], options))
+})
