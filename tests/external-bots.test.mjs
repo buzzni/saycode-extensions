@@ -72,3 +72,24 @@ test('Muse and Claude Duet expose only manual inbox actions alongside Dots', asy
   assert.deepEqual(host.collectExternalBotProviders(all, { ...options, approvedPermissions: [] }), [])
   assert.throws(() => host.collectExternalBotProviders([...all, all[1]], options))
 })
+
+test('connector pack requires approval and never advertises automatic delivery', async () => {
+  const raw = JSON.parse(await readFile(new URL('../packages/bot-connectors/extension.json', import.meta.url)))
+  const options = { supportedApiVersion: 4, approvedPermissions: [grant] }
+  assert.deepEqual(raw.permissions, [grant])
+  assert.deepEqual(raw.activationEvents, [])
+  const rows = parse(raw).contributes.externalBotProviders
+  assert.deepEqual(rows.map(p => p.providerId), ['xai.grok-bot', 'poke.poke', 'wajo.wajo'])
+  for (const p of rows) {
+    assert.deepEqual(p.deliveryCandidates, ['manual'])
+    assert.deepEqual(p.eventNames, [])
+    for (const locale of ['ko', 'en', 'ja', 'zh']) {
+      const g = p.guides[locale]
+      assert.ok(g.connect.includes(p.displayName))
+      assert.match(g.subscribe, /check_in.*claim_task.*post_reply/)
+      assert.doesNotMatch(JSON.stringify(g), /message\.created|https?:|whsec_|bearer /i)
+    }
+  }
+  assert.equal(host.collectExternalBotProviders([raw], options).length, 3)
+  assert.deepEqual(host.collectExternalBotProviders([raw], {...options, approvedPermissions: []}), [])
+})

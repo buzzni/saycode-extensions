@@ -1,0 +1,44 @@
+{
+  "id": "buzzni.bot-directory",
+  "version": "1.0.0",
+  "apiVersion": 4,
+  "engines": {
+    "saycode": "^1.4.0"
+  },
+  "entrypoint": "index.js",
+  "permissions": [
+    "storage.read",
+    "storage.write"
+  ],
+  "activationEvents": [
+    "onCommand:buzzni.bot-directory.open",
+    "onCommand:buzzni.bot-directory.manage"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "buzzni.bot-directory.open",
+        "title": "외부 봇 목록",
+        "panelId": "buzzni.bot-directory.panel"
+      },
+      {
+        "id": "buzzni.bot-directory.manage",
+        "title": "봇 목록 관리"
+      }
+    ],
+    "panels": [
+      {
+        "id": "buzzni.bot-directory.panel",
+        "title": "외부 봇 목록",
+        "entrypoint": "panel.html"
+      }
+    ],
+    "projectTools": [
+      {
+        "id": "buzzni.bot-directory.tool",
+        "title": "외부 봇 목록",
+        "command": "buzzni.bot-directory.open"
+      }
+    ]
+  }
+}
