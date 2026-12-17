@@ -29,6 +29,10 @@ jobs:
       - run: npm run package:discord
       - run: npm run package:document-templates
       - run: npm run package:computer-control
+      - run: node packages/sdk/dist/cli.js pack packages/chrome-tools
+      - name: Create Chrome Tools checksum
+        working-directory: packages/chrome-tools
+        run: sha256sum *.saycode-extension > buzzni.chrome-tools-0.1.0.saycode-extension.sha256
       - run: node --test packages/media-preview/tests/*.test.mjs
       - run: npm run package:media-preview
       - run: npm run package:moai
@@ -100,6 +104,8 @@ jobs:
           packages/discord/buzzni.discord-1.3.1.saycode-extension.sha256
           packages/document-templates/buzzni.document-templates-1.0.0.saycode-extension
           packages/document-templates/buzzni.document-templates-1.0.0.saycode-extension.sha256
+          packages/chrome-tools/buzzni.chrome-tools-0.1.0.saycode-extension
+          packages/chrome-tools/buzzni.chrome-tools-0.1.0.saycode-extension.sha256
           packages/computer-control/buzzni.computer-control-0.5.1.saycode-extension
           packages/computer-control/buzzni.computer-control-0.5.1.saycode-extension.sha256
           packages/moai/buzzni.moai-2.1.0.saycode-extension

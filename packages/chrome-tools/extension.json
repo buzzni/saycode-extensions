@@ -1,0 +1,21 @@
+{
+  "id": "buzzni.chrome-tools",
+  "version": "0.1.0",
+  "apiVersion": 4,
+  "engines": { "saycode": "^1.4.0" },
+  "entrypoint": "index.js",
+  "permissions": ["sessions.launchEnvironment"],
+  "activationEvents": [],
+  "contributes": {
+    "sessionHooks": [{
+      "id": "buzzni.chrome-tools.connect",
+      "event": "session.open.before",
+      "mcpServers": [{
+        "name": "chrome-tools",
+        "transport": "stdio",
+        "command": "npx",
+        "args": ["-y", "chrome-devtools-mcp@1.16.0", "--autoConnect", "--no-usage-statistics", "--no-performance-crux"]
+      }]
+    }]
+  }
+}
