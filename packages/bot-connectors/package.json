@@ -1,7 +1,7 @@
 {
   "name": "@buzzni/saycode-extension-bot-connectors",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "module",
   "scripts": {
     "validate": "node ../sdk/dist/cli.js validate .",

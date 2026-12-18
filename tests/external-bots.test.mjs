@@ -98,7 +98,22 @@ test('only the quarter-hour provider offers bounded setup and targeted cancellat
   const raw = JSON.parse(await readFile(new URL('../packages/bot-connectors/extension.json', import.meta.url)))
   const rows = parse(raw).contributes.externalBotProviders.filter(p => p.guideKey === 'schedule.quarter-hour')
   assert.deepEqual(rows.map(p => p.providerId), ['wajo.wajo'])
-  for (const guide of Object.values(rows[0].guides)) {
+  const checks = {
+    ko: [/단발 예약/, /등록 중에는 Saycode 도구를 호출하지/, /이름과 시각/, /등록 내역/, /2차만/, /불분명하면 변경하지/],
+    en: [/one-time/i, /no Saycode tools during setup/i, /names and times/i, /registration record/i, /only the second/i, /unclear, change nothing/i],
+    ja: [/単発予約/, /登録中はSaycodeのツールを呼び出さ/, /名前と時刻/, /登録内容/, /2回目だけ/, /不明なら変更せず/],
+    zh: [/单次预约/, /登记时不要调用 Saycode 工具/, /名称和时间/, /登记记录/, /只取消第2次/, /不明确时不要更改/],
+  }
+  for (const [locale, patterns] of Object.entries(checks)) {
+    const guide = rows[0].guides[locale]
+    const [once, noProbe, receipt, record, remaining, ambiguous] = patterns
+    assert.match(guide.subscribe, once)
+    assert.match(guide.subscribe, noProbe)
+    assert.match(guide.subscribe, /-1.*-2/)
+    assert.match(guide.renew, receipt)
+    assert.match(guide.stop, record)
+    assert.match(guide.stop, remaining)
+    assert.match(guide.stop, ambiguous)
     assert.match(guide.subscribe, /15.*2.*check_in.*claim_task.*post_reply/)
     assert.match(guide.renew, /Fo/)
     assert.match(guide.stop, /취소|cancel|取り消|取消/i)
