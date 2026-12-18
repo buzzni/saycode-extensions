@@ -93,3 +93,15 @@ test('connector pack requires approval and never advertises automatic delivery',
   assert.equal(host.collectExternalBotProviders([raw], options).length, 3)
   assert.deepEqual(host.collectExternalBotProviders([raw], {...options, approvedPermissions: []}), [])
 })
+
+test('only the quarter-hour provider offers bounded setup and targeted cancellation in every locale', async () => {
+  const raw = JSON.parse(await readFile(new URL('../packages/bot-connectors/extension.json', import.meta.url)))
+  const rows = parse(raw).contributes.externalBotProviders.filter(p => p.guideKey === 'schedule.quarter-hour')
+  assert.deepEqual(rows.map(p => p.providerId), ['wajo.wajo'])
+  for (const guide of Object.values(rows[0].guides)) {
+    assert.match(guide.subscribe, /15.*2.*check_in.*claim_task.*post_reply/)
+    assert.match(guide.renew, /Fo/)
+    assert.match(guide.stop, /취소|cancel|取り消|取消/i)
+    assert.doesNotMatch(guide.stop, /해제|disconnect|解除|断开/i)
+  }
+})
