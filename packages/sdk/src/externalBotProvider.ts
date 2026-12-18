@@ -5,7 +5,7 @@ export interface ExternalBotProvider {
   providerId: string
   displayName: string
   onboarding: 'plugin_then_chat' | 'connector' | 'chat'
-  transport: 'remote_mcp'
+  transport: 'remote_mcp' | 'https_api'
   deliveryCandidates: ('manual' | 'mcp_events')[]
   eventNames: 'message.created'[]
   guideKey: string
@@ -47,18 +47,19 @@ export function parseExternalBotProviders(raw: unknown, apiVersion: number, perm
     requireField(identifier.test(providerId) && identifier.test(guideKey) && !ids.has(providerId))
     requireField(!/^(saycode|core|internal)\./.test(providerId))
     ids.add(providerId)
-    requireField(p.schemaVersion === 1 && p.setupTemplateVersion === 1 && p.transport === 'remote_mcp')
+    requireField(p.schemaVersion === 1 && p.setupTemplateVersion === 1 && (p.transport === 'remote_mcp' || p.transport === 'https_api'))
     requireField(p.onboarding === 'plugin_then_chat' || p.onboarding === 'connector' || p.onboarding === 'chat')
     const modes = p.deliveryCandidates, events = p.eventNames
     requireField(Array.isArray(modes) && modes.length > 0 && modes.length <= 2 && new Set(modes).size === modes.length)
     requireField(modes.every(m => m === 'mcp_events' || m === 'manual'))
+    if (p.transport === 'https_api') requireField(modes.length === 1 && modes[0] === 'manual')
     requireField(Array.isArray(events) && (modes.includes('mcp_events')
       ? events.length === 1 && events[0] === 'message.created' : !events.length))
     const locales = fields(p.guides, ['ko', 'en', 'ja', 'zh'])
     const guides: ExternalBotProvider['guides'] = { en: parseGuide(locales.en) }
     for (const lang of ['ko','ja','zh'] as const) if (lang in locales) guides[lang] = parseGuide(locales[lang])
     return { schemaVersion: 1, providerId, displayName: label(p.displayName, 60), onboarding: p.onboarding,
-      transport: 'remote_mcp', deliveryCandidates: [...modes], eventNames: [...events], guideKey,
+      transport: p.transport, deliveryCandidates: [...modes], eventNames: [...events], guideKey,
       setupTemplateVersion: 1, guides }
   })
 }

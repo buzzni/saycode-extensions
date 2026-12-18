@@ -120,3 +120,20 @@ test('only the quarter-hour provider offers bounded setup and targeted cancellat
     assert.doesNotMatch(guide.stop, /해제|disconnect|解除|断开/i)
   }
 })
+
+test('Pickle is a standalone HTTPS polling provider with no activation or event grant', async () => {
+  const raw = JSON.parse(await readFile(new URL('../packages/pickle/extension.json', import.meta.url), 'utf8'))
+  const entry = raw.contributes.externalBotProviders[0]
+  const [provider] = parse(raw).contributes.externalBotProviders
+  assert.equal(provider.transport, 'https_api')
+  assert.deepEqual(provider.deliveryCandidates, ['manual'])
+  assert.deepEqual(raw.permissions, [grant])
+  for (const locale of ['ko', 'en', 'ja', 'zh']) {
+    const guide = provider.guides[locale]
+    for (const word of ['GET', 'POST', 'claim_task', 'post_reply', 'revision', 'requestId']) assert.ok(guide.subscribe.includes(word))
+    assert.doesNotMatch(JSON.stringify(guide), /https?:|whsec_|bearer /i)
+  }
+  entry.deliveryCandidates = ['mcp_events']
+  entry.eventNames = ['message.created']
+  assert.throws(() => parse(raw))
+})
