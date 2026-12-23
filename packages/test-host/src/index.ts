@@ -18,6 +18,7 @@ import type {
   SessionOpenBeforeInput,
   SessionOpenBeforeResult,
 } from '@buzzni/saycode-extension-sdk'
+import { parseExtensionManifest } from '@buzzni/saycode-extension-sdk/manifest'
 import { checkNormalizeResult, throughWire } from './channelNormalize.js'
 
 export { fakeSlackHistory, type FakeSlackHistoryOptions, type FakeSlackMessage } from './channelNormalize.js'
@@ -285,8 +286,6 @@ export function createTestHost(
     },
   }
 }
-
-import { parseExtensionManifest } from '@buzzni/saycode-extension-sdk/manifest'
 
 /** Declarative host fixture. No extension code or provider network access. */
 export function collectExternalBotProviders(manifests: unknown[], options: {
