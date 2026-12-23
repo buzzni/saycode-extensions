@@ -18,6 +18,7 @@ import type {
   SessionOpenBeforeInput,
   SessionOpenBeforeResult,
 } from '@buzzni/saycode-extension-sdk'
+import { parseExtensionManifest } from '@buzzni/saycode-extension-sdk/manifest'
 import { checkNormalizeResult, throughWire } from './channelNormalize.js'
 
 export { fakeSlackHistory, type FakeSlackHistoryOptions, type FakeSlackMessage } from './channelNormalize.js'
@@ -284,4 +285,20 @@ export function createTestHost(
       await extension?.deactivate?.()
     },
   }
+}
+
+/** Declarative host fixture. No extension code or provider network access. */
+export function collectExternalBotProviders(manifests: unknown[], options: {
+  supportedApiVersion: number; approvedPermissions: readonly string[]
+}) {
+  if (options.supportedApiVersion < 4 || !options.approvedPermissions.includes('externalBots.registerProvider')) return []
+  const seen = new Set<string>()
+  return manifests.flatMap(raw => {
+    const manifest = parseExtensionManifest(raw, { supportedApiVersion: options.supportedApiVersion, minimumSupportedApiVersion: 4 })
+    return (manifest.contributes.externalBotProviders ?? []).map(provider => {
+      if (seen.has(provider.providerId)) throw new Error('Duplicate provider')
+      seen.add(provider.providerId)
+      return { ...provider, extensionId: manifest.id }
+    })
+  })
 }

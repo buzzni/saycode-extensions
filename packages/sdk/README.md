@@ -396,3 +396,32 @@ that already exists in the new worktree. There is no command step in v1; a `mach
 
 `@buzzni/saycode-extension-test-host` accepts the parsed `manifest` option, registers only declared dynamic hooks, and
 `host.openSessionBefore(hookId, input)` rejects a result Desktop would drop.
+
+## External bot provider v1
+
+Use the Dots package in the workspace at `packages/dots/extension.json` as a template. Set Extension API 4, only the
+`externalBots.registerProvider` permission, no activation events and only
+`contributes.externalBotProviders`. Type the entries as `ExternalBotProvider`. Use a stable
+namespaced provider ID and an English guide. Korean, Japanese and Chinese guides are optional.
+Include connect, subscribe, renew and stop instructions as plain text. Keep addresses, credentials,
+account data and message contents out of the manifest. The host handles those separately.
+
+Start with `deliveryCandidates: ['manual']` and `eventNames: []` for a new connector.
+After testing the provider's event support, add `mcp_events` and use only
+`message.created`. The host requires a user grant, a matching provider registration from
+the organization and a verified round trip before reporting automatic delivery. Removing
+the extension does not disconnect an existing server connection. Use the server controls too.
+
+From the workspace root, run `npm run build -w packages/sdk -w packages/test-host`,
+`node --test tests/external-bots.test.mjs` and `npm run pack -w packages/dots`.
+The test host exports `collectExternalBotProviders` for declarative tests without loading extension code.
+
+The Muse and Claude Duet packages in the workspace use the same contract with manual checks only. The Muse guide starts in chat.
+The Claude Duet guide starts with a custom connector in Plugins. A package passing the
+test host does not establish that a given account can authorize a custom MCP connector
+or process requests in the background. Keep unverified providers out of the public catalog.
+
+Build local archives with `npm run pack -w packages/muse -w packages/claude-duet`.
+Check that a manual connection requires an explicit inbox read and creates no event
+subscription. Confirm that each task was accepted and answered in its original
+conversation before disconnecting the test connector.

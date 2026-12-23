@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>외부 봇 목록</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;color:var(--fg);background:var(--bg)}
+:root{--tint:#f5f7fa;--fg:var(--saycode-text,#21262d);--bg:var(--saycode-bg,#fff);--muted:var(--saycode-text-muted,#57616e);--line:var(--saycode-border,#d7dce2);--accent:var(--saycode-accent,#2457c0)}
+:root[data-theme=dark]{color-scheme:dark;--tint:#26292f;--fg:var(--saycode-text,#ecedf0);--bg:var(--saycode-bg,#1b1d21);--muted:var(--saycode-text-muted,#b6bbc5);--line:var(--saycode-border,#41454d);--accent:var(--saycode-accent,#97baff)}
+main{padding:16px;max-width:900px;margin:auto}h1,h2,p,ul{margin:0}h1{font-size:18px}h2{font-size:15px}p,small{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 10px;min-width:0;max-width:100%}
+button{cursor:pointer;font-weight:500;flex-shrink:0}button:hover:not(:disabled){background:var(--tint);border-color:var(--accent)}
+button:disabled{opacity:.55;cursor:default}button.primary{background:var(--accent);color:var(--saycode-accent-contrast,var(--bg));border-color:var(--accent)}
+button.primary:hover:not(:disabled){background:var(--accent);filter:brightness(1.1)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.line,li{display:flex;align-items:center;gap:8px;justify-content:space-between}.line{flex-wrap:wrap;margin:10px 0}
+.line input{flex:1 1 128px}ul{padding:0 3px;max-height:34vh;overflow:auto}li{padding:10px 1px;border-bottom:1px solid var(--line)}
+li span{overflow-wrap:anywhere}li small{display:block}li button[aria-pressed=true]{color:var(--accent)}
+article{margin-top:14px;background:var(--tint);padding:14px;border-radius:10px;align-self:start}
+textarea,article select{width:100%;margin:7px 0}textarea{resize:vertical;min-height:96px}label{display:block;margin-top:10px}
+#status{margin:6px 0;color:var(--accent)}.line label{margin:0}#alert{color:var(--fg);font-weight:500}
+@media(min-width:680px){.columns{display:grid;grid-template-columns:1fr 1fr;gap:20px}ul{max-height:54vh}}
+</style>
+<main>
+<div class="line"><h1>외부 봇 목록</h1><button id="all" disabled>전체 추가</button></div>
+<p>이 목록에 추가해도 계정이 연결되거나 메시지가 전송되지 않습니다.</p>
+<p role="status" id="status">목록을 불러오는 중입니다.</p>
+<p role="alert" id="alert"></p><button id="retry" hidden>다시 불러오기</button>
+<div class="columns"><section aria-label="봇 찾기">
+<div class="line"><input type="search" id="search" aria-label="봇 검색" placeholder="한글 또는 영문 검색">
+<select id="filter" aria-label="목록 필터"><option value="">전체</option><option value="mine">추가한 봇</option></select></div>
+<ul id="rows" aria-label="봇 목록"></ul>
+<div id="custom" class="line"><input id="name" maxlength="40" required placeholder="목록에 없는 봇 이름" aria-label="새 봇 이름"><button type="button" id="addName" disabled>직접 추가</button></div>
+<p>봇 이름만 입력하세요. 키와 초대 링크는 넣지 마세요.</p>
+</section>
+<article><h2>요청 직접 전달</h2>
+<label for="recipient">전달할 봇</label><select id="recipient" disabled><option>먼저 봇을 추가하세요</option></select>
+<p id="guide"></p>
+<div class="line"><label for="draft">요청 내용</label><button id="template" disabled>초대문 채우기</button></div><textarea id="draft" disabled rows="4" placeholder="직접 공유할 내용만 입력하세요."></textarea>
+<div class="line"><button class="primary" disabled id="copy">요청문 복사</button><small id="feedback" role="status"></small></div>
+<p>요청문을 확인한 뒤 해당 서비스에 직접 붙여넣으세요. 내용은 저장되지 않습니다.</p>
+</article></div>
+</main>
+<script>
+const el = id => document.getElementById(id)
+const themes = theme => document.documentElement.dataset.theme = theme
+themes(new URL(location.href).searchParams.get('theme'))
+const kinds = {
+  existing:['기존 확장','해당 확장을 켜고 조직에서 허용한 경우 세이봇 → + → 외부 봇 초대에서 연결할 수 있습니다.'],
+  connector:['MCP 연결 후보','봇 연결 확장을 설치하고 조직이 허용한 경우 세이봇 → + → 외부 봇 초대에서 시작하세요. 실제 인증과 회신 지원은 확인이 필요합니다.'],
+  prompt:['초대문 전달','이 서비스의 대화창에 직접 붙여넣고 답변을 확인하세요. 방 열쇠나 인증 코드는 공유하지 마세요.'],
+  api:['API 방식','이 목록은 API를 호출하지 않습니다. 이미 사용하는 서비스의 입력 화면에 직접 전달하세요. 서비스 요금이 발생할 수 있습니다.'],
+  pc:['PC 실행 방식','이미 사용 중인 PC 도구에서 직접 확인하고 입력하세요. 이 화면은 명령을 실행하지 않습니다.'],
+  other:['연결 방식 미확인','사용 중인 서비스에서 직접 전달할 수 있는지 먼저 확인하세요.'],
+  local:['직접 입력','이름만 등록한 봇입니다. 대상 서비스를 직접 확인하세요.']
+}
+for (const [id,[title]] of Object.entries(kinds)) el('filter').add(new Option(title,id))
+let view, rows=[], busy=false
+const normalize=s=>s.normalize('NFKC').replace(/\s/g,'').toLowerCase()
+function draw(){
+  if (!view) return
+  const q=normalize(el('search').value), filter=el('filter').value
+  const visible=rows.filter(r=>(!filter || (filter==='mine'?view.selected.includes(r.id):filter===r.kind)) &&
+    [r.name,...r.aliases].some(label=>normalize(label).includes(q)))
+  el('rows').replaceChildren()
+  for (const r of visible){
+    const li=document.createElement('li'), title=document.createElement('span'), info=document.createElement('small')
+    title.textContent=r.name
+    info.textContent=[r.aliases[0],kinds[r.kind][0]].filter(Boolean).join(' · ')
+    title.append(info)
+    const button=document.createElement('button'), added=view.selected.includes(r.id)
+    button.dataset.id=r.id
+    button.textContent=added?'목록에서 빼기':'추가'
+    button.setAttribute('aria-pressed',String(added))
+    button.setAttribute('aria-label',r.name+' '+button.textContent)
+    button.disabled=busy
+    button.onclick=()=>run({op:added?'remove':'add',id:r.id})
+    li.append(title,button)
+    el('rows').append(li)
+  }
+  if (!visible.length) el('rows').textContent='해당하는 봇이 없습니다.'
+}
+// Keep unsent drafts local to their recipient and this panel instance.
+const drafts=new Map()
+let previous=''
+function updateRecipient(){
+  const id=el('recipient').value
+  if(previous!==id){
+    if(view.selected.includes(previous))drafts.set(previous,el('draft').value)
+    el('draft').value=drafts.get(id)||''
+    previous=id
+  }
+  for(const key of drafts.keys())if(!view.selected.includes(key))drafts.delete(key)
+  el('template').disabled=!id || !!el('draft').value
+  el('draft').disabled=!id
+  const r=rows.find(row=>row.id===el('recipient').value)
+  el('guide').textContent=r?kinds[r.kind][1]:''
+  el('copy').disabled=!r || !el('draft').value.trim()
+  el('feedback').textContent=''
+}
+function render(preferred){
+  const byId=new Map(rows.map(r=>[r.id,r]))
+  el('recipient').replaceChildren()
+  for(const id of view.selected)el('recipient').add(new Option(byId.get(id).name,id))
+  if(!view.selected.length)el('recipient').add(new Option('먼저 봇을 추가하세요',''))
+  if(view.selected.includes(preferred))el('recipient').value=preferred
+  el('recipient').disabled=!view.selected.length
+  el('status').textContent='추가한 봇 '+view.selected.length+'개 · '+(view.persistent?'이 계정과 조직에 저장':'앱 종료 전까지만 유지')
+  el('all').disabled=view.catalog.every(r=>view.selected.includes(r.id))
+  el('addName').disabled=false
+  draw()
+  updateRecipient()
+}
+async function run(change){
+  if(busy)return
+  busy=true
+  const prev=el('recipient').value, scroll=el('rows').scrollTop
+  el('alert').textContent=''
+  el('retry').hidden=true
+  try{
+    const input={...change}
+    if(view)input.revision=view.revision
+    const next=await window.saycodePanel.invokeCommand('buzzni.bot-directory.manage',[input])
+    view=next
+    rows=[...view.catalog,...view.selected.filter(id=>id.startsWith('local:')).map(id=>({id,name:id.slice(6),aliases:[],kind:'local'}))]
+    if(change.op==='custom')el('name').value=''
+    busy=false
+    render(change.op==='custom'?view.selected.at(-1):change.op==='add'?change.id:prev)
+    el('rows').scrollTop=scroll
+    if(change.id)el('rows').querySelectorAll('button').forEach(b=>{if(b.dataset.id===change.id)b.focus()})
+  }catch{
+    el('alert').textContent=change.op==='custom'?'이미 있는 이름이거나 저장할 수 없습니다. 이름과 저장 권한을 확인하세요.':'목록을 불러오거나 저장하지 못했습니다. 로그인과 확장 저장 권한을 확인하세요.'
+    el('retry').hidden=false
+  }finally{busy=false}
+}
+el('search').oninput=el('filter').onchange=draw
+el('recipient').onchange=el('draft').oninput=updateRecipient
+el('all').onclick=()=>run({op:'all'})
+el('retry').onclick=()=>run({op:'list'})
+el('addName').onclick=()=>run({op:'custom',name:el('name').value})
+el('name').onkeydown=e=>{
+  if(e.key==='Enter' && !e.isComposing && !e.repeat)el('addName').click()
+}
+el('template').onclick=()=>{
+  const target=rows.find(r=>r.id===el('recipient').value)
+  if(!target || el('draft').value)return
+  const request={
+    existing:'Saycode에 이미 연결되어 있다면 내게 배정된 요청을 한 번 확인할 수 있는지 알려 주세요.',
+    connector:'사용자 승인이 필요한 원격 MCP 연결과 Saycode 요청 확인 도구를 지원하는지 알려 주세요.',
+    prompt:'이 대화에서 질문을 받고 제가 돌아왔을 때 답을 확인할 수 있는 방법을 알려 주세요.',
+    api:'이미 사용할 수 있는 기능과 추가 비용이 드는 작업을 나누어 알려 주세요.',
+    pc:'현재 도구에서 할 수 있는 일을 알려 주세요. 파일을 바꾸거나 명령을 실행하지 마세요.',
+  }
+  el('draft').value=target.name+'에게 업무를 맡기고 싶습니다. '+(request[target.kind]||'이 대화에서 맡을 수 있는 일과 답을 확인할 방법을 알려 주세요.')+' 계정 연결이나 예약은 시작하지 마세요.'
+  updateRecipient()
+  el('draft').focus()
+}
+el('copy').onclick=()=>{
+  const draft=el('draft')
+  draft.focus()
+  draft.select()
+  let copied=false
+  try{copied=document.execCommand('copy')}catch{}
+  el('feedback').textContent=copied?'복사했습니다.':'선택한 내용을 직접 복사하세요.'
+}
+window.saycodePanel.ready.then(()=>run({op:'list'}))
+</script></html>
