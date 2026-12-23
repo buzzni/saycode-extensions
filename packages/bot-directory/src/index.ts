@@ -46,11 +46,12 @@ const normalize = (s: string) => s.normalize('NFKC').replace(/\s/g, '').toLowerC
 const reserved = new Set(catalog.flatMap(row => [row.id, row.name, ...row.aliases]).map(normalize))
 function validName(name: string) {
   return /^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._()-]{0,39}$/u.test(name) &&
-    !/^(sk-|gh[pousr]_|github_pat_|whsec_|Bearer |xox[baprs]-)/i.test(name) && !reserved.has(normalize(name))
+    !/^(sk-|gh[pousr]_|github_pat_|whsec_|Bearer |xox[baprs]-)/i.test(name)
 }
 const customId = (name: string) => 'local:' + name
 function selection(value: JsonValue): string[] {
   if (value === null) return []
+  // Saved names are checked for shape only: the catalog may later gain an entry with the same name.
   if (!Array.isArray(value) || !value.every((id): id is string => typeof id === 'string' &&
     (known.has(id) || (id.startsWith('local:') && validName(id.slice(6)))))) throw Error('INVALID_LIST')
   return value
@@ -78,7 +79,7 @@ export default defineExtension({
         selected.delete(id)
       } else if (op === 'custom' && typeof name === 'string') {
         const label = name.trim().normalize('NFC')
-        if (!validName(label) || [...selected].some(v => normalize(v) === normalize(customId(label))) ||
+        if (!validName(label) || reserved.has(normalize(label)) || [...selected].some(v => normalize(v) === normalize(customId(label))) ||
           [...selected].filter(v => !known.has(v)).length >= 60) throw Error('INVALID_NAME')
         selected.add(customId(label))
       } else throw Error('INVALID_INPUT')

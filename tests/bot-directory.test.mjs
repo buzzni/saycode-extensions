@@ -5,11 +5,11 @@ import { readFile } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
 
 const root = new URL('../packages/bot-directory/', import.meta.url)
-async function host() {
+async function host(value = null) {
   const { outputFiles } = await build({ entryPoints: [new URL('src/index.ts', root).pathname],
     bundle: true, write: false, format: 'esm' })
   const { default: extension } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
-  let revision = 0, value = null
+  let revision = 0
   const commands = new Map()
   extension.activate({ commands: { register: (id, handler) => commands.set(id, handler) },
     async invokeCapability(permission, action, args) {
@@ -43,6 +43,16 @@ test('38 distinct entries, one-click add, custom names and stale edits', async (
   assert.ok(JSON.stringify(saved()).includes('기획 도우미'))
   assert.deepEqual((await run({ op: 'list' })).selected, custom.selected)
   await assert.rejects(run({ op: 'add', id: 'unknown', revision: custom.revision }))
+})
+
+test('a saved custom name survives a catalog entry with the same name added later', async () => {
+  const { run } = await host(['local:Cue', 'dots'])
+  const list = await run({ op: 'list' })
+  assert.deepEqual(list.selected, ['local:Cue', 'dots'])
+  const next = await run({ op: 'remove', id: 'local:Cue', revision: list.revision })
+  assert.deepEqual(next.selected, ['dots'])
+  const broken = await host(['local:https://example.org'])
+  await assert.rejects(broken.run({ op: 'list' }), /INVALID_LIST/)
 })
 
 test('panel filters by aliases, keeps drafts out of storage and renders names safely', async () => {
