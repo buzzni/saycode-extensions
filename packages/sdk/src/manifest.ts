@@ -23,6 +23,8 @@ export const EXTENSION_PERMISSIONS = [
   // (other people's messages included), so receiving that is an authority of its own (channel API 2).
   'channels.normalize',
   'sessions.read', 'sessions.control', 'sessions.approveOnce',
+  // Engine 1.4.3. Answering a question picks one of its own options; it is not an approval, so it is asked for apart.
+  'sessions.answerOnce',
   'localTools.inspect', 'localTools.install', 'localTools.control', 'localBrowser.setup',
   // API 4, engine 1.4.0: env and MCP servers added at session open, and ignored files copied into a new worktree.
   'sessions.launchEnvironment', 'worktrees.prepare',
@@ -242,7 +244,7 @@ const CHANNEL_PROVIDERS = new Set(['telegram', 'slack', 'discord'])
 /** Channel-scoped permissions, in the order the wire contract defines them. */
 const CHANNEL_PERMISSIONS = new Set<string>([
   'channels.receive', 'channels.ack', 'channels.send', 'channels.transport', 'channels.normalize',
-  'sessions.read', 'sessions.control', 'sessions.approveOnce',
+  'sessions.read', 'sessions.control', 'sessions.approveOnce', 'sessions.answerOnce',
 ])
 
 /**

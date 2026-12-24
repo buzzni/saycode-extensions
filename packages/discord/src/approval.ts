@@ -1,9 +1,9 @@
-import type { ExtensionChannelApprovalFormatResult, ExtensionChannelReplyFormatRequest } from '@buzzni/saycode-extension-sdk'
+import type { ExtensionChannelApprovalButtons, ExtensionChannelApprovalFormatResult, ExtensionChannelReplyFormatRequest } from '@buzzni/saycode-extension-sdk'
 
 /**
- * Renders Core's approval prompt as one Discord message with a single action row of two buttons,
+ * Renders Core's approval or question prompt as one Discord message with a single action row of buttons,
  * embedding Core's own `approvalHandle`/labels verbatim into `custom_id` so its inbound mapping
- * can read them back without trusting anything this adapter added. A basic two-button action row
+ * can read them back without trusting anything this adapter added. A basic button row
  * needs no `IS_COMPONENTS_V2` flag (that governs Discord's newer layout system). Bounds below are
  * Discord's documented component limits; Core's own strict validator is the real gate and is not
  * owned here.
@@ -30,7 +30,7 @@ function assertBounded(value: string, max: number, field: string): void {
 
 export function formatDiscordApproval(
   input: Pick<ExtensionChannelReplyFormatRequest, 'text' | 'maxChunkUtf16Units' | 'maxChunks'> & {
-    approval: { approvalHandle: string; approveLabel: string; denyLabel: string }
+    approval: ExtensionChannelApprovalButtons
   },
 ): ExtensionChannelApprovalFormatResult {
   if (!Number.isInteger(input.maxChunkUtf16Units) || input.maxChunkUtf16Units < 1) {
@@ -50,20 +50,30 @@ export function formatDiscordApproval(
     )
   }
   assertBounded(input.approval.approvalHandle, MAX_HANDLE_LENGTH, 'approvalHandle')
-  assertBounded(input.approval.approveLabel, MAX_LABEL_LENGTH, 'approveLabel')
-  assertBounded(input.approval.denyLabel, MAX_LABEL_LENGTH, 'denyLabel')
+  const buttons = discordButtons(input.approval)
+  for (const button of buttons) assertBounded(button.label, MAX_LABEL_LENGTH, 'label')
 
-  const handle = input.approval.approvalHandle
   return {
     chunks: [input.text],
     components: [
       {
         type: 1,
-        components: [
-          { type: 2, style: 3, label: input.approval.approveLabel, custom_id: `saycode:approve:${handle}` },
-          { type: 2, style: 4, label: input.approval.denyLabel, custom_id: `saycode:deny:${handle}` },
-        ],
+        components: buttons.map(({ id, label, style }) => ({ type: 2 as const, style, label, custom_id: id })),
       },
     ],
   }
+}
+
+/** Core's buttons and the ids its inbound mapping reads back: `approve`/`deny`, or `answer` with the option's place. */
+function discordButtons(approval: ExtensionChannelApprovalButtons): { id: string; label: string; style: 2 | 3 | 4 }[] {
+  const handle = approval.approvalHandle
+  if (approval.optionLabels === undefined) {
+    return [
+      { id: `saycode:approve:${handle}`, label: approval.approveLabel, style: 3 },
+      { id: `saycode:deny:${handle}`, label: approval.denyLabel, style: 4 },
+    ]
+  }
+  // Five is also what one Discord action row holds.
+  if (approval.optionLabels.length < 2 || approval.optionLabels.length > 5) throw new DiscordApprovalFormatError('a question needs 2 to 5 options')
+  return approval.optionLabels.map((label, index) => ({ id: `saycode:answer:${handle}:${index}`, label, style: 2 }))
 }

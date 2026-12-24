@@ -1,7 +1,7 @@
-import type { ExtensionChannelApprovalFormatResult, ExtensionChannelReplyFormatRequest } from '@buzzni/saycode-extension-sdk'
+import type { ExtensionChannelApprovalButtons, ExtensionChannelApprovalFormatResult, ExtensionChannelReplyFormatRequest } from '@buzzni/saycode-extension-sdk'
 
 /**
- * Renders Core's approval prompt as one Slack Block Kit message, embedding Core's own
+ * Renders Core's approval or question prompt as one Slack Block Kit message, embedding Core's own
  * `approvalHandle`/labels verbatim into `action_id` so its inbound mapping can read them back
  * without trusting anything this adapter added. Bounds below are Slack's documented Block Kit
  * limits and Discord's `custom_id` cap (see Discord's `approval.ts`), not values this package
@@ -29,7 +29,7 @@ function assertBounded(value: string, max: number, field: string): void {
 
 export function formatSlackApproval(
   input: Pick<ExtensionChannelReplyFormatRequest, 'text' | 'maxChunkUtf16Units' | 'maxChunks'> & {
-    approval: { approvalHandle: string; approveLabel: string; denyLabel: string }
+    approval: ExtensionChannelApprovalButtons
   },
 ): ExtensionChannelApprovalFormatResult {
   if (!Number.isInteger(input.maxChunkUtf16Units) || input.maxChunkUtf16Units < 1) {
@@ -49,21 +49,30 @@ export function formatSlackApproval(
     )
   }
   assertBounded(input.approval.approvalHandle, MAX_HANDLE_LENGTH, 'approvalHandle')
-  assertBounded(input.approval.approveLabel, MAX_LABEL_LENGTH, 'approveLabel')
-  assertBounded(input.approval.denyLabel, MAX_LABEL_LENGTH, 'denyLabel')
+  const buttons = slackButtons(input.approval)
+  for (const button of buttons) assertBounded(button.label, MAX_LABEL_LENGTH, 'label')
 
-  const handle = input.approval.approvalHandle
   return {
     chunks: [input.text],
     blocks: [
       { type: 'section', text: { type: 'plain_text', text: input.text } },
       {
         type: 'actions',
-        elements: [
-          { type: 'button', action_id: `saycode:approve:${handle}`, text: { type: 'plain_text', text: input.approval.approveLabel } },
-          { type: 'button', action_id: `saycode:deny:${handle}`, text: { type: 'plain_text', text: input.approval.denyLabel } },
-        ],
+        elements: buttons.map(({ id, label }) => ({ type: 'button' as const, action_id: id, text: { type: 'plain_text' as const, text: label } })),
       },
     ],
   }
+}
+
+/** Core's buttons and the ids its inbound mapping reads back: `approve`/`deny`, or `answer` with the option's place. */
+function slackButtons(approval: ExtensionChannelApprovalButtons): { id: string; label: string }[] {
+  const handle = approval.approvalHandle
+  if (approval.optionLabels === undefined) {
+    return [
+      { id: `saycode:approve:${handle}`, label: approval.approveLabel },
+      { id: `saycode:deny:${handle}`, label: approval.denyLabel },
+    ]
+  }
+  if (approval.optionLabels.length < 2 || approval.optionLabels.length > 5) throw new SlackApprovalFormatError('a question needs 2 to 5 options')
+  return approval.optionLabels.map((label, index) => ({ id: `saycode:answer:${handle}:${index}`, label }))
 }

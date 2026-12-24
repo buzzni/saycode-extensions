@@ -1,4 +1,4 @@
-import type { ExtensionContext, JsonValue } from '@buzzni/saycode-extension-sdk'
+import type { ExtensionChannelAction, ExtensionContext, JsonValue } from '@buzzni/saycode-extension-sdk'
 
 import { nextSlackReceiveDelayMs, SLACK_RECEIVE_BASE_MS } from './backoff.js'
 import { parseSlackCommand } from './commands.js'
@@ -19,12 +19,12 @@ export interface SlackInboundEnvelope {
   /** R11: Core's own sender record; `sender.bot` is Slack's echo of a bot-authored message. */
   sender: { bot: boolean }
   /**
-   * Present only when Core itself resolved this event as a validated approval-button click (its
+   * Present only when Core itself resolved this event as a validated press on one of its buttons (its
    * own inbound mapping reading the `action_id`/`custom_id` it minted — see `approval.ts`), never
    * derived from `text`. Its presence, not any string inside `text`, is what routes this event to
-   * `sessions.approveOnce` instead of `sessions.control` below.
+   * `sessions.approveOnce` or `sessions.answerOnce` instead of `sessions.control` below.
    */
-  action?: { approvalHandle: string; decision: 'approve' | 'deny' }
+  action?: ExtensionChannelAction
 }
 
 interface SlackReceiveResult {
@@ -169,19 +169,15 @@ export function createSlackIntakeRuntime(deps: SlackIntakeRuntimeDeps): SlackInt
     if (dispatched.has(key)) return true
     if (isBotSender(event.sender)) { rememberDispatched(key); return true }
     if (event.action) {
-      // No `clientRequestId`: `sessions.approveOnce`'s wire params are exactly
-      // `{apiVersion, approvalHandle, eventHandle, decision}` — it is not a `sessions.control` call
-      // wearing different arguments, and Core's own parser rejects an unknown field.
-      await deps.invokeCapability(
-        'sessions.approveOnce',
-        'sessions.approveOnce',
-        {
-          apiVersion: 1,
-          eventHandle: event.eventHandle,
-          approvalHandle: event.action.approvalHandle,
-          decision: event.action.decision,
-        } as unknown as JsonValue,
-      )
+      // No `clientRequestId`: the wire params are exactly the two handles and what was pressed — this is
+      // not a `sessions.control` call wearing different arguments, and Core's own parser rejects an
+      // unknown field.
+      const { approvalHandle, decision, optionIndex } = event.action
+      const method = optionIndex === undefined ? 'sessions.approveOnce' : 'sessions.answerOnce'
+      await deps.invokeCapability(method, method, {
+        apiVersion: 1, eventHandle: event.eventHandle, approvalHandle,
+        ...(optionIndex === undefined ? { decision } : { optionIndex }),
+      } as unknown as JsonValue)
       if (currentEpoch !== epoch) return false
       rememberDispatched(key)
       return true

@@ -1,11 +1,11 @@
 {
   "id": "buzzni.telegram",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "apiVersion": 3,
   "channelApiVersion": 2,
-  "engines": { "saycode": "^1.0.0" },
+  "engines": { "saycode": "^1.4.3" },
   "entrypoint": "index.js",
-  "permissions": ["channels.receive", "channels.ack", "channels.send", "sessions.control"],
+  "permissions": ["channels.receive", "channels.ack", "channels.send", "sessions.control", "sessions.approveOnce", "sessions.answerOnce"],
   "activationEvents": ["onChannel:buzzni.telegram.bot"],
   "contributes": {
     "channels": [

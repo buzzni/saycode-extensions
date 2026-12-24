@@ -67,7 +67,7 @@ test('Discord manifest declares exactly the channel it uses and nothing wider', 
   assert.equal(manifest.id, 'buzzni.discord')
   // Channel API 2 only for its input bound: Core hands over messages up to 16 KiB instead of 4,096 bytes.
   assert.equal(manifest.channelApiVersion, 2)
-  assert.deepEqual(manifest.permissions, ['channels.receive', 'channels.ack', 'channels.send', 'sessions.control', 'sessions.approveOnce'])
+  assert.deepEqual(manifest.permissions, ['channels.receive', 'channels.ack', 'channels.send', 'sessions.control', 'sessions.approveOnce', 'sessions.answerOnce'])
   assert.deepEqual(manifest.activationEvents, ['onChannel:buzzni.discord.bot'])
   assert.equal(manifest.contributes.channels.length, 1)
   assert.equal(manifest.contributes.channels[0].id, 'buzzni.discord.bot')
@@ -314,6 +314,21 @@ test('approval renders exactly one chunk plus a single action row of two buttons
       ],
     },
   ])
+})
+
+test('a question becomes one button per option, each id naming its place', async () => {
+  const { formatDiscordApproval, DiscordApprovalFormatError } = await bundleModule('src/approval.ts')
+  const ask = (optionLabels) => formatDiscordApproval(approvalRequest({ text: '어디에 배포할까요?', approval: { approvalHandle: 'appr-1', optionLabels } }))
+  const result = ask(['1. 스테이징', '2. 운영 — 고객 화면'])
+  assert.deepEqual(result.chunks, ['어디에 배포할까요?'])
+  assert.deepEqual(result.components[0].components, [
+    { type: 2, style: 2, label: '1. 스테이징', custom_id: 'saycode:answer:appr-1:0' },
+    { type: 2, style: 2, label: '2. 운영 — 고객 화면', custom_id: 'saycode:answer:appr-1:1' },
+  ])
+  assert.equal(ask(['1', '2', '3', '4', '5']).components[0].components.length, 5)
+  for (const labels of [[], ['1'], ['1', '2', '3', '4', '5', '6'], ['1', ''], ['1', '가'.repeat(76)]]) {
+    assert.throws(() => ask(labels), DiscordApprovalFormatError)
+  }
 })
 
 test('approval rejects a missing or empty approvalHandle/label/text', async () => {
@@ -659,6 +674,23 @@ test('an envelope carrying Core\'s validated action invokes sessions.approveOnce
   assert.deepEqual(Object.keys(approveCalls[0].args).sort(), ['apiVersion', 'approvalHandle', 'decision', 'eventHandle'])
   const ackCalls = calls.filter((call) => call.permission === 'channels.ack')
   assert.equal(ackCalls.length, 1)
+})
+
+test('a press on a question option goes to sessions.answerOnce by its place, the first one included', async () => {
+  const { createDiscordIntakeRuntime } = await bundleModule('src/intakeLoop.ts')
+  const { invokeCapability, calls } = fakeCapabilities([
+    { events: [envelope({ eventHandle: 'h1', semanticMessageId: 'm1', text: '1', action: { approvalHandle: 'appr-1', optionIndex: 0 } })], cursor: '1' },
+    { events: [], cursor: '1' },
+  ])
+  let stopped
+  const stoppedSignal = new Promise((resolve) => { stopped = resolve })
+  const runtime = createDiscordIntakeRuntime({ invokeCapability, connectionId: 'conn-1', sleep: async () => { stopped() } })
+  runtime.start()
+  await stoppedSignal
+  await runtime.stop()
+  assert.deepEqual(calls.filter((call) => call.permission.startsWith('sessions.')).map(({ permission, args }) => ({ permission, args })), [
+    { permission: 'sessions.answerOnce', args: { apiVersion: 1, eventHandle: 'h1', approvalHandle: 'appr-1', optionIndex: 0 } },
+  ])
 })
 
 test('text that merely looks like an approval custom_id is never treated as proof — only the envelope\'s own action field routes to approveOnce', async () => {

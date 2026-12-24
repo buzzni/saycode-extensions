@@ -72,7 +72,7 @@ test('Slack manifest declares exactly the channel it uses and nothing wider', as
     () => parseExtensionManifest(raw, { ...CHANNEL_V2_HOST, supportedChannelApiVersion: 1, minimumSupportedChannelApiVersion: 1 }),
     /channelApiVersion: unsupported 2/,
   )
-  assert.deepEqual(manifest.permissions, ['channels.receive', 'channels.ack', 'channels.send', 'channels.normalize', 'sessions.control', 'sessions.approveOnce'])
+  assert.deepEqual(manifest.permissions, ['channels.receive', 'channels.ack', 'channels.send', 'channels.normalize', 'sessions.control', 'sessions.approveOnce', 'sessions.answerOnce'])
   assert.deepEqual(manifest.activationEvents, ['onChannel:buzzni.slack.bot'])
   assert.deepEqual(manifest.contributes.channels, [{ id: 'buzzni.slack.bot', provider: 'slack' }])
 })
@@ -80,7 +80,7 @@ test('Slack manifest declares exactly the channel it uses and nothing wider', as
 test('the release workflow publishes the Slack artifact under the manifest version', async () => {
   // The archive is named from extension.json; a stale name in release.yml fails the tag build.
   const { version } = JSON.parse(await readFile(join(packageRoot, 'extension.json'), 'utf8'))
-  assert.equal(version, '1.6.1')
+  assert.equal(version, '1.7.0')
   const workflow = await readFile(join(root, '.github/workflows/release.yml'), 'utf8')
   const names = [...workflow.matchAll(/buzzni\.slack-([0-9.]+)\.saycode-extension/g)].map(match => match[1])
   assert.equal(names.length, 3)
@@ -941,6 +941,21 @@ test('approval renders exactly one chunk plus a two-button actions block, both a
   ])
 })
 
+test('a question becomes one button per option, each id naming its place', async () => {
+  const { formatSlackApproval, SlackApprovalFormatError } = await bundleModule('src/approval.ts')
+  const ask = (optionLabels) => formatSlackApproval(approvalRequest({ text: '어디에 배포할까요?', approval: { approvalHandle: 'appr-1', optionLabels } }))
+  const result = ask(['1. 스테이징', '2. 운영 — 고객 화면'])
+  assert.deepEqual(result.chunks, ['어디에 배포할까요?'])
+  assert.deepEqual(result.blocks[1].elements, [
+    { type: 'button', action_id: 'saycode:answer:appr-1:0', text: { type: 'plain_text', text: '1. 스테이징' } },
+    { type: 'button', action_id: 'saycode:answer:appr-1:1', text: { type: 'plain_text', text: '2. 운영 — 고객 화면' } },
+  ])
+  assert.equal(ask(['1', '2', '3', '4', '5']).blocks[1].elements.length, 5)
+  for (const labels of [[], ['1'], ['1', '2', '3', '4', '5', '6'], ['1', ''], ['1', '가'.repeat(76)]]) {
+    assert.throws(() => ask(labels), SlackApprovalFormatError)
+  }
+})
+
 test('approval rejects a missing or empty approvalHandle/label/text', async () => {
   const { formatSlackApproval, SlackApprovalFormatError } = await bundleModule('src/approval.ts')
   assert.throws(() => formatSlackApproval(approvalRequest({ text: '' })), SlackApprovalFormatError)
@@ -1184,6 +1199,23 @@ test('an envelope carrying Core\'s validated action invokes sessions.approveOnce
   assert.deepEqual(Object.keys(approveCalls[0].args).sort(), ['apiVersion', 'approvalHandle', 'decision', 'eventHandle'])
   const ackCalls = calls.filter((call) => call.permission === 'channels.ack')
   assert.equal(ackCalls.length, 1)
+})
+
+test('a press on a question option goes to sessions.answerOnce by its place, the first one included', async () => {
+  const { createSlackIntakeRuntime } = await bundleModule('src/intakeLoop.ts')
+  const { invokeCapability, calls } = fakeCapabilities([
+    { events: [envelope({ eventHandle: 'h1', semanticMessageId: 'm1', text: '1', action: { approvalHandle: 'appr-1', optionIndex: 0 } })], cursor: '1' },
+    { events: [], cursor: '1' },
+  ])
+  let stopped
+  const stoppedSignal = new Promise((resolve) => { stopped = resolve })
+  const runtime = createSlackIntakeRuntime({ invokeCapability, connectionId: 'conn-1', sleep: async () => { stopped() } })
+  runtime.start()
+  await stoppedSignal
+  await runtime.stop()
+  assert.deepEqual(calls.filter((call) => call.permission.startsWith('sessions.')).map(({ permission, args }) => ({ permission, args })), [
+    { permission: 'sessions.answerOnce', args: { apiVersion: 1, eventHandle: 'h1', approvalHandle: 'appr-1', optionIndex: 0 } },
+  ])
 })
 
 test('text that merely looks like an approval action_id is never treated as proof — only the envelope\'s own action field routes to approveOnce', async () => {

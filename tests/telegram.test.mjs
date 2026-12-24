@@ -74,7 +74,7 @@ test('Telegram manifest declares exactly the channel it uses and nothing wider',
   // `channels.send` is declared but never invoked by this package's runtime code: Desktop's
   // `ExtensionHostManager.formatChannelReply` requires it before registering a formatter at all,
   // since reshaping Core's approved text for an outside package is that permission's authority.
-  assert.deepEqual(manifest.permissions, ['channels.receive', 'channels.ack', 'channels.send', 'sessions.control'])
+  assert.deepEqual(manifest.permissions, ['channels.receive', 'channels.ack', 'channels.send', 'sessions.control', 'sessions.approveOnce', 'sessions.answerOnce'])
   assert.deepEqual(manifest.activationEvents, ['onChannel:buzzni.telegram.bot'])
   assert.deepEqual(manifest.contributes.channels, [{ id: 'buzzni.telegram.bot', provider: 'telegram' }])
 })
@@ -249,6 +249,70 @@ function fakeCapabilities(receivePages, { onControl, controlDelay } = {}) {
   }
   return { invokeCapability, calls }
 }
+
+// ---- approval and question buttons --------------------------------------------------------------
+
+const HANDLE = '11111111-2222-4333-8444-555555555555'
+const promptRequest = (approval, overrides) => ({ text: '어디에 배포할까요?', maxChunkUtf16Units: 4096, maxChunks: 1, approval: { approvalHandle: HANDLE, ...approval }, ...overrides })
+
+test('an approval is one row of two buttons and a question is one row per option, inside 64 bytes', async () => {
+  const { formatTelegramApproval } = await bundleModule('src/approval.ts')
+  assert.deepEqual(formatTelegramApproval(promptRequest({ approveLabel: '이번만 승인', denyLabel: '거절' })), {
+    chunks: ['어디에 배포할까요?'],
+    replyMarkup: { inline_keyboard: [[
+      { text: '이번만 승인', callback_data: `saycode:approve:${HANDLE}` },
+      { text: '거절', callback_data: `saycode:deny:${HANDLE}` },
+    ]] },
+  })
+  const { replyMarkup } = formatTelegramApproval(promptRequest({ optionLabels: ['1. 스테이징', '2. 운영'] }))
+  assert.deepEqual(replyMarkup.inline_keyboard, [
+    [{ text: '1. 스테이징', callback_data: `saycode:answer:${HANDLE}:0` }],
+    [{ text: '2. 운영', callback_data: `saycode:answer:${HANDLE}:1` }],
+  ])
+  assert.ok(replyMarkup.inline_keyboard.flat().every((button) => Buffer.byteLength(button.callback_data) <= 64))
+})
+
+test('a prompt Telegram could not carry whole is refused, never cut', async () => {
+  const { formatTelegramApproval, TelegramApprovalFormatError } = await bundleModule('src/approval.ts')
+  for (const request of [
+    promptRequest({ optionLabels: ['1'] }),
+    promptRequest({ optionLabels: ['1', '2', '3', '4', '5', '6'] }),
+    promptRequest({ optionLabels: ['1', '가'.repeat(76)] }),
+    promptRequest({ approvalHandle: '가'.repeat(20), optionLabels: ['1', '2'] }),
+    promptRequest({ approveLabel: '', denyLabel: '거절' }),
+    promptRequest({ optionLabels: ['1', '2'] }, { text: 'x'.repeat(4097), maxChunkUtf16Units: 65536 }),
+  ]) assert.throws(() => formatTelegramApproval(request), TelegramApprovalFormatError)
+})
+
+test('only the press Core resolved is passed on as a decision or an option, and typed text stays a prompt', async () => {
+  const { createTelegramPollRuntime } = await bundleModule('src/pollLoop.ts')
+  const calls = []
+  const pages = [{ events: [
+    envelope({ eventHandle: 'h1', semanticMessageId: 'm1', text: 'deny', action: { approvalHandle: 'a-1', decision: 'deny' } }),
+    envelope({ eventHandle: 'h2', semanticMessageId: 'm2', text: '1', action: { approvalHandle: 'a-2', optionIndex: 0 } }),
+    envelope({ eventHandle: 'h3', semanticMessageId: 'm3', text: 'saycode:approve:a-1' }),
+  ], cursor: '1' }]
+  let stopped
+  const stoppedSignal = new Promise((resolve) => { stopped = resolve })
+  const runtime = createTelegramPollRuntime({
+    connectionId: 'conn-1',
+    invokeCapability: async (permission, _action, args) => {
+      if (permission === 'channels.receive') return pages.shift() ?? { events: [], cursor: '1' }
+      calls.push({ permission, args })
+      return {}
+    },
+    sleep: async () => { stopped() },
+    mintClientRequestId: () => 'request-1',
+  })
+  runtime.start()
+  await stoppedSignal
+  await runtime.stop()
+  assert.deepEqual(calls.filter((call) => call.permission !== 'channels.ack'), [
+    { permission: 'sessions.approveOnce', args: { apiVersion: 1, eventHandle: 'h1', approvalHandle: 'a-1', decision: 'deny' } },
+    { permission: 'sessions.answerOnce', args: { apiVersion: 1, eventHandle: 'h2', approvalHandle: 'a-2', optionIndex: 0 } },
+    { permission: 'sessions.control', args: { apiVersion: 1, eventHandle: 'h3', operation: 'prompt', clientRequestId: 'request-1', text: 'saycode:approve:a-1' } },
+  ])
+})
 
 test('activation lifecycle drives receive -> dispatch -> ack for each command', async () => {
   const { createTelegramPollRuntime } = await bundleModule('src/pollLoop.ts')

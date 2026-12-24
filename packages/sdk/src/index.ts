@@ -42,9 +42,23 @@ interface ChannelReplyFormatBase extends Omit<ExtensionChannelLifecycle, 'state'
   maxChunkUtf16Units: number
   maxChunks: number
 }
+/**
+ * The buttons Core asks for: a yes/no approval, or one button per option of a question (1.4.3+, 2 to 5 options).
+ * The labels are already numbered and bounded; show them as they are, in this order.
+ */
+export type ExtensionChannelApprovalButtons =
+  | { approvalHandle: string; approveLabel: string; denyLabel: string; optionLabels?: never }
+  | { approvalHandle: string; optionLabels: readonly string[]; approveLabel?: never; denyLabel?: never }
 type ChannelReplyFormatKind =
   | { kind: 'final' | 'status'; approval?: never }
-  | { kind: 'approval'; approval: { approvalHandle: string; approveLabel: string; denyLabel: string } }
+  | { kind: 'approval'; approval: ExtensionChannelApprovalButtons }
+/**
+ * A press on one of those buttons, in a `channels.receive` event Core resolved itself. Pass it on as it is:
+ * `decision` to `sessions.approveOnce`, `optionIndex` (counted from 0) to `sessions.answerOnce`.
+ */
+export type ExtensionChannelAction =
+  | { approvalHandle: string; decision: 'approve' | 'deny'; optionIndex?: never }
+  | { approvalHandle: string; optionIndex: number; decision?: never }
 /**
  * Channel API 2 adds a mode for final and status replies. `verbatim` means exactly the v1 request;
  * `rendered` asks for Slack mrkdwn chunks that each say which part of the approved text they show
@@ -66,15 +80,21 @@ type SlackApprovalButton = {
   action_id: string
   text: { type: 'plain_text'; text: string }
 }
-type DiscordApprovalButton = { type: 2; style: 3 | 4; label: string; custom_id: string }
+/** `3` approves, `4` denies, `2` is one option of a question. */
+type DiscordApprovalButton = { type: 2; style: 2 | 3 | 4; label: string; custom_id: string }
+
+/** One inline-keyboard button. Telegram holds `callback_data` to 64 bytes. */
+type TelegramApprovalButton = { text: string; callback_data: string }
 
 /** Core checks every field against its request; arbitrary blocks, URLs and extra actions are refused. */
 export type ExtensionChannelApprovalFormatResult = { chunks: readonly [string]; rendered?: never } & (
   | { blocks: readonly [
       { type: 'section'; text: { type: 'plain_text'; text: string } },
-      { type: 'actions'; elements: readonly [SlackApprovalButton, SlackApprovalButton] },
-    ]; components?: never }
-  | { components: readonly [{ type: 1; components: readonly [DiscordApprovalButton, DiscordApprovalButton] }]; blocks?: never }
+      { type: 'actions'; elements: readonly SlackApprovalButton[] },
+    ]; components?: never; replyMarkup?: never }
+  | { components: readonly [{ type: 1; components: readonly DiscordApprovalButton[] }]; blocks?: never; replyMarkup?: never }
+  /** Telegram: approve and deny share a row, a question's options take one each. */
+  | { replyMarkup: { inline_keyboard: readonly (readonly TelegramApprovalButton[])[] }; blocks?: never; components?: never }
 )
 /**
  * One chunk of a `rendered` reply: Slack mrkdwn (at most `maxChunkUtf16Units`) and the half-open
@@ -88,9 +108,10 @@ export interface ExtensionChannelRenderedReplyResult {
   chunks?: never
   blocks?: never
   components?: never
+  replyMarkup?: never
 }
 export type ExtensionChannelReplyFormatResult =
-  | { chunks: readonly string[]; blocks?: never; components?: never; rendered?: never }
+  | { chunks: readonly string[]; blocks?: never; components?: never; replyMarkup?: never; rendered?: never }
   | ExtensionChannelApprovalFormatResult
   | ExtensionChannelRenderedReplyResult
 export type ExtensionChannelReplyFormatter = (input: ExtensionChannelReplyFormatRequest) =>
