@@ -83,13 +83,18 @@ type SlackApprovalButton = {
 /** `3` approves, `4` denies, `2` is one option of a question. */
 type DiscordApprovalButton = { type: 2; style: 2 | 3 | 4; label: string; custom_id: string }
 
+/** One inline-keyboard button. Telegram holds `callback_data` to 64 bytes. */
+type TelegramApprovalButton = { text: string; callback_data: string }
+
 /** Core checks every field against its request; arbitrary blocks, URLs and extra actions are refused. */
 export type ExtensionChannelApprovalFormatResult = { chunks: readonly [string]; rendered?: never } & (
   | { blocks: readonly [
       { type: 'section'; text: { type: 'plain_text'; text: string } },
       { type: 'actions'; elements: readonly SlackApprovalButton[] },
-    ]; components?: never }
-  | { components: readonly [{ type: 1; components: readonly DiscordApprovalButton[] }]; blocks?: never }
+    ]; components?: never; replyMarkup?: never }
+  | { components: readonly [{ type: 1; components: readonly DiscordApprovalButton[] }]; blocks?: never; replyMarkup?: never }
+  /** Telegram: approve and deny share a row, a question's options take one each. */
+  | { replyMarkup: { inline_keyboard: readonly (readonly TelegramApprovalButton[])[] }; blocks?: never; components?: never }
 )
 /**
  * One chunk of a `rendered` reply: Slack mrkdwn (at most `maxChunkUtf16Units`) and the half-open
@@ -103,9 +108,10 @@ export interface ExtensionChannelRenderedReplyResult {
   chunks?: never
   blocks?: never
   components?: never
+  replyMarkup?: never
 }
 export type ExtensionChannelReplyFormatResult =
-  | { chunks: readonly string[]; blocks?: never; components?: never; rendered?: never }
+  | { chunks: readonly string[]; blocks?: never; components?: never; replyMarkup?: never; rendered?: never }
   | ExtensionChannelApprovalFormatResult
   | ExtensionChannelRenderedReplyResult
 export type ExtensionChannelReplyFormatter = (input: ExtensionChannelReplyFormatRequest) =>

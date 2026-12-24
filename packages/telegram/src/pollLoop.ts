@@ -1,4 +1,4 @@
-import type { ExtensionContext, JsonValue } from '@buzzni/saycode-extension-sdk'
+import type { ExtensionChannelAction, ExtensionContext, JsonValue } from '@buzzni/saycode-extension-sdk'
 
 import { nextTelegramPollDelayMs, TELEGRAM_POLL_BASE_MS } from './backoff.js'
 import { parseTelegramCommand } from './commands.js'
@@ -17,6 +17,11 @@ export interface TelegramInboundEnvelope {
   text: string
   /** R11: Core's own sender record; `sender.bot` is Telegram's own bot-authored flag. */
   sender: { bot: boolean }
+  /**
+   * Present only when Core itself resolved this event as a validated press on one of its buttons (its own inbound
+   * mapping reading the `callback_data` it minted — see `approval.ts`), never derived from `text`.
+   */
+  action?: ExtensionChannelAction
 }
 
 interface TelegramReceiveResult {
@@ -199,6 +204,19 @@ export function createTelegramPollRuntime(deps: TelegramPollRuntimeDeps): Telegr
     const key = `${event.connectionRevision}:${event.semanticMessageId}`
     if (dispatched.has(key)) return true
     if (isBotSender(event.sender)) { rememberDispatched(key); return true }
+    if (event.action) {
+      // No `clientRequestId`: the wire params are exactly the two handles and what was pressed, and Core's own
+      // parser rejects an unknown field.
+      const { approvalHandle, decision, optionIndex } = event.action
+      const method = optionIndex === undefined ? 'sessions.approveOnce' : 'sessions.answerOnce'
+      await deps.invokeCapability(method, method, {
+        apiVersion: 1, eventHandle: event.eventHandle, approvalHandle,
+        ...(optionIndex === undefined ? { decision } : { optionIndex }),
+      } as unknown as JsonValue)
+      if (currentEpoch !== epoch) return false
+      rememberDispatched(key)
+      return true
+    }
     const command = parseTelegramCommand(event.text)
     await deps.invokeCapability(
       'sessions.control',

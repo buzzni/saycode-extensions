@@ -1,6 +1,7 @@
 import { defineExtension } from '@buzzni/saycode-extension-sdk'
 import type { ExtensionChannelLifecycle, ExtensionChannelReplyFormatRequest } from '@buzzni/saycode-extension-sdk'
 
+import { formatTelegramApproval } from './approval.js'
 import { formatTelegramReply } from './reply.js'
 import { createTelegramPollRuntime, type TelegramPollRuntime } from './pollLoop.js'
 import { TELEGRAM_POLL_MAX_MS } from './backoff.js'
@@ -44,6 +45,6 @@ export default defineExtension({
     // so Desktop's host manager requires that permission to register a formatter at all — even
     // though this extension never calls `channels.send` itself (see `pollLoop.ts`).
     context.channels.registerFormatter(TELEGRAM_CHANNEL_ID, (input: ExtensionChannelReplyFormatRequest) =>
-      formatTelegramReply(input))
+      input.kind === 'approval' ? formatTelegramApproval(input) : formatTelegramReply(input))
   },
 })
