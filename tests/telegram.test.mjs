@@ -66,10 +66,11 @@ function envelope(overrides) {
 test('Telegram manifest declares exactly the channel it uses and nothing wider', async () => {
   const manifest = parseExtensionManifest(
     JSON.parse(await readFile(join(packageRoot, 'extension.json'), 'utf8')),
-    { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 1 },
+    { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 2, minimumSupportedChannelApiVersion: 1 },
   )
   assert.equal(manifest.id, 'buzzni.telegram')
-  assert.equal(manifest.channelApiVersion, 1)
+  // Channel API 2 only for its input bound: Core hands over messages up to 16 KiB instead of 4,096 bytes.
+  assert.equal(manifest.channelApiVersion, 2)
   // `channels.send` is declared but never invoked by this package's runtime code: Desktop's
   // `ExtensionHostManager.formatChannelReply` requires it before registering a formatter at all,
   // since reshaping Core's approved text for an outside package is that permission's authority.
@@ -91,7 +92,7 @@ test('Telegram packs as an installable API v3 archive', async () => {
     assert.deepEqual(Object.keys(packed.zip.files).sort(), ['extension.json', 'index.js'])
     const manifest = JSON.parse(await packed.zip.file('extension.json').async('string'))
     assert.equal(
-      parseExtensionManifest(manifest, { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 1 }).id,
+      parseExtensionManifest(manifest, { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 2, minimumSupportedChannelApiVersion: 1 }).id,
       'buzzni.telegram',
     )
     assert.ok(typeof packed.extension.activate === 'function')

@@ -62,10 +62,11 @@ function envelope(overrides) {
 test('Discord manifest declares exactly the channel it uses and nothing wider', async () => {
   const manifest = parseExtensionManifest(
     JSON.parse(await readFile(join(packageRoot, 'extension.json'), 'utf8')),
-    { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 1 },
+    { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 2, minimumSupportedChannelApiVersion: 1 },
   )
   assert.equal(manifest.id, 'buzzni.discord')
-  assert.equal(manifest.channelApiVersion, 1)
+  // Channel API 2 only for its input bound: Core hands over messages up to 16 KiB instead of 4,096 bytes.
+  assert.equal(manifest.channelApiVersion, 2)
   assert.deepEqual(manifest.permissions, ['channels.receive', 'channels.ack', 'channels.send', 'sessions.control', 'sessions.approveOnce'])
   assert.deepEqual(manifest.activationEvents, ['onChannel:buzzni.discord.bot'])
   assert.equal(manifest.contributes.channels.length, 1)
@@ -76,7 +77,7 @@ test('Discord manifest declares exactly the channel it uses and nothing wider', 
 test('Discord declares exactly the contracted Application Commands, each with the exact contracted options', async () => {
   const manifest = parseExtensionManifest(
     JSON.parse(await readFile(join(packageRoot, 'extension.json'), 'utf8')),
-    { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 1 },
+    { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 2, minimumSupportedChannelApiVersion: 1 },
   )
   const commands = manifest.contributes.channels[0].commands
   // `clear` and `settings` joined the P3 commands when Core gained them (specs/desktop-channel-personal-chat
@@ -113,7 +114,7 @@ test('Discord packs as an installable API v3 archive', async () => {
     assert.deepEqual(Object.keys(packed.zip.files).sort(), ['extension.json', 'index.js'])
     const manifest = JSON.parse(await packed.zip.file('extension.json').async('string'))
     assert.equal(
-      parseExtensionManifest(manifest, { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 1 }).id,
+      parseExtensionManifest(manifest, { supportedApiVersion: 3, minimumSupportedApiVersion: 2, supportedChannelApiVersion: 2, minimumSupportedChannelApiVersion: 1 }).id,
       'buzzni.discord',
     )
     assert.ok(typeof packed.extension.activate === 'function')
